@@ -320,8 +320,7 @@ export function openGuidedData(fixture: GuidedFixture): GuidedData {
       fixture.job_accounting.unique_alternative_designs !== alternativeDesigns ||
       fixture.alternatives.length !== alternativeDesigns ||
       new Set(fixture.alternatives.map((item) => item.id)).size !== alternativeDesigns ||
-      runs.length !== completedJobs || new Set(runs.map((run) => run.run_id)).size !== completedJobs ||
-      data.evaluatedAlternatives.some((item) => !item.qaPass)) {
+      runs.length !== completedJobs) {
     throw new Error("Cedar Trace needs a complete set of accepted storm runs.");
   }
   if (data.alternatives.length !== sample.designs.length || sample.designs.some((design) => {

@@ -72,13 +72,15 @@ test.describe("standalone sample", () => {
   }
 });
 
-for (const fault of ["missing", "rejected", "stale decision"]) {
+for (const fault of ["missing", "rejected", "stale decision", "stale volume", "negative cost"]) {
   test(`the workspace withholds the replay on ${fault} evidence`, async ({ page }) => {
     const fixture = structuredClone(source);
     const item = fixture.alternatives.find(({ id }) => id === "ALT-207")!;
     if (fault === "missing") item.storm_runs.pop();
     if (fault === "rejected") item.storm_runs[0].qa_status = "rejected";
     if (fault === "stale decision") item.present_value_cost_thousand_usd = 200.001;
+    if (fault === "stale volume") item.storm_runs[0].outfall_volume_million_gallons += 1;
+    if (fault === "negative cost") item.present_value_cost_thousand_usd = -200;
     await page.route("**/assets/guidedFixture-*.js", (route) => route.fulfill({
       contentType: "application/javascript",
       body: `export default ${JSON.stringify(fixture)};`,

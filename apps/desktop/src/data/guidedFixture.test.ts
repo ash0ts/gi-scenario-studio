@@ -115,14 +115,50 @@ describe("public Cedar Trace sample", () => {
 
   it("screens before rounding and emits a small script-free table", () => {
     const copy = structuredClone(fixture);
-    copy.alternatives.find((d) => d.id === "ALT-207")!.outfall_volume_reduction_percent = 5.999;
+    // The raw reduction misses the threshold although both displayed values round to 6%.
+    const target = copy.alternatives.find((d) => d.id === "ALT-207")!;
+    const baseline = copy.baseline.four_storm_outfall_volume_million_gallons;
+    const original = target.four_storm_outfall_volume_million_gallons;
+    target.storm_runs[0].outfall_volume_million_gallons += baseline * (1 - 0.05999) - original;
+    target.four_storm_outfall_volume_million_gallons = 0.703;
+    target.outfall_volume_reduction_percent = 6;
+    const check = target.screening.checks.find((rule) => rule.rule_id === "aggregate_volume_reduction")!;
+    check.actual = 6;
+    check.passes = false;
+    target.screening.meets_all_rules = false;
+    target.screening.status = "does_not_meet";
     const sample = teachingSample(copy);
+    expect(sample.designs.find((d) => d.id === target.id)?.rules.volume).toBe(false);
     expect(sample.designs.some((d) => d.passes)).toBe(false);
     const html = samplePage(sample);
     expect(html).toContain("3.14 → 3.21");
     expect(html).toContain("Synthetic teaching data");
     expect(html.match(/scope="row"/g)).toHaveLength(20);
     expect(html + JSON.stringify(sample)).not.toMatch(/<script|artifacts|input_sha256|ALT-001|\.inp/);
+  });
+
+  it.each([
+    "stale run volume", "negative volume", "stale baseline", "bad baseline QA", "negative price",
+    "changed quantity", "stale unit price", "stale replacement", "stale reduction", "stale rule",
+    "unretained design", "duplicate baseline ID", "changed threshold",
+  ])("rejects %s in the static and desktop replay", (fault) => {
+    const copy = structuredClone(fixture);
+    const design = copy.alternatives.find((d) => d.id === "ALT-207")!;
+    if (fault === "stale run volume") design.storm_runs[0].outfall_volume_million_gallons += 1;
+    if (fault === "negative volume") design.storm_runs[0].outfall_volume_million_gallons = -1;
+    if (fault === "stale baseline") copy.baseline.runs[0].metrics.outfall_volume_million_gallons += 0.01;
+    if (fault === "bad baseline QA") copy.baseline.runs[0].metrics.runoff_continuity_error_percent = -2.1;
+    if (fault === "negative price") design.present_value_cost_thousand_usd = -200;
+    if (fault === "changed quantity") design.vector[0] += 1;
+    if (fault === "stale unit price") copy.present_value_unit_costs_thousand_usd.S1_PP += 0.1;
+    if (fault === "stale replacement") copy.cost_basis.unit_costs_thousand_usd.S2_RB.replacement_years = [];
+    if (fault === "stale reduction") design.outfall_volume_reduction_percent += 0.01;
+    if (fault === "stale rule") design.screening.checks[0].passes = false;
+    if (fault === "changed threshold") copy.guided_story.rules[0].threshold = 20;
+    if (fault === "unretained design") copy.alternatives[0].four_storm_outfall_volume_million_gallons += 1;
+    if (fault === "duplicate baseline ID") design.storm_runs[0].run_id = copy.baseline.runs[0].run_id;
+    expect(() => teachingSample(copy)).toThrow();
+    expect(() => openGuidedData(copy)).toThrow();
   });
 
   it.each(["missing", "duplicate", "rejected", "wrong peak", "rejected baseline", "mismatched baseline", "bad hash", "continuity", "wrong identifier"])("withholds %s evidence", (failure) => {

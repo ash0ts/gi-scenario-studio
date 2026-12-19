@@ -154,7 +154,7 @@ Read [the guided example specification](docs/guided-example.md) or inspect the
 
 ### Static Cedar Trace comparison
 
-With Node 24 and the locked workspace dependencies installed, run `pnpm --dir apps/desktop build:sample` from the repository root. Open `dist/cedar-trace/index.html` to inspect all four teaching designs without JavaScript. The adjacent `sample.json` contains the 16 storm records. The export rejects incomplete or failed evidence and distinguishes the largest volume from the storm that determines the peak rule. It uses recorded synthetic runs only and does not invoke SWMM.
+With Node 24 and the locked workspace dependencies installed, run `pnpm --dir apps/desktop build:sample` from the repository root. Open `dist/cedar-trace/index.html` to inspect all four teaching designs without JavaScript. The adjacent `sample.json` contains the 16 storm records. The exporter and desktop replay recalculate volume reduction from the four storm runs and cost from the recorded quantities, maintenance and replacement schedule. They apply limits before rounding and withhold inconsistent results. The storm with the largest volume can differ from the storm that determines the peak rule. It uses recorded synthetic runs only and does not invoke SWMM.
 
 To test the full guided replay, build the desktop app and the sample, then run Chromium against the production assets. The browser suite walks through the evidence rail and download, opens the standalone table with JavaScript disabled, and checks that missing runs, failed QA, and stale decisions prevent entry.
 
