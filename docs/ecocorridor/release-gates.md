@@ -29,7 +29,7 @@ satisfied.
 | Adaptive search | Current v1.1 direct evidence can be fail-closed derived into separately versioned v2 tables, but no current campaign or immutable W&B pin exists; the historical campaign failed and remains `HISTORICAL_BENCHMARK_ONLY` / production `PROHIBITED`, so production remains scrambled Sobol |
 | Julia dependency vulnerability policy | Blocked: the PR #13 scan with database timestamp 2026-08-04T01:17:42Z found 73 unwaived records (3 critical, 32 high, 29 medium, 9 low), including critical findings in `LibSSH2_jll` and `OpenSSL_jll`; the current Julia 1.12.6 dependency graph has not resolved them |
 | Python release dependency policy | Release Ed25519 signing and verification now use pinned PyNaCl 1.6.2, and raw public/signature compatibility with the Rust host is regression-tested. The complete Presidio runtime (analyzer, anonymizer, and default NLP model) is not bundled, so EcoCorridor disables Weave's optional Presidio mode and uses a bounded deterministic offline redaction boundary instead. Release remains blocked because required Weave still resolves `polyfile-weave → pdfminer-six → cryptography 48.0.1`; the advisory remains visible to the unwaived dependency scan |
-| Branch CI and target packaging | Source workflows exist; the latest GitHub Actions checks did not start jobs because of the repository account billing/spending-limit block, so no code executed and green draft-PR plus installed-target evidence are still required |
+| Branch CI and target packaging | Release requires successful same-commit source workflows and installed-target evidence. A skipped PR build provides no packaging evidence. |
 | W&B Restricted integration | Blocked pending a supported authoritative scope resolver and invited service account |
 | Provider-backed Weave assistant evaluation | Native Agents adapter, bounded Review Brief tools, deterministic validators, 14-case × three-method campaign, immutable artifact verifier, claim-bound animation renderer, and append-only historical Report publisher are implemented; blocked pending approved provider/W&B configuration, a real protected campaign on `main`, exact Agents trace readback, Report publication, and practitioner usefulness evidence |
 | Signed installers and update metadata | Blocked pending Apple and Windows signing channels |
@@ -39,6 +39,12 @@ satisfied.
 | Practitioner acceptance | Blocked pending six representative participants and a 5/6 pass result |
 
 ## Executable gates
+
+On pull requests, the packaged worker smoke runs once the Julia vulnerability and
+workflow checks pass, unless the entire change is under `docs/`. Missing diff
+history keeps the build enabled. The source tests and both checks run independently.
+Merge groups and manual runs always request the full smoke, even if a prerequisite
+fails. Its success cannot override a failed policy check.
 
 - Complete GI regression lock and schema/fixture/result checks.
 - Scenario-platform atomicity, crash recovery, idempotency, cache, and security

@@ -235,6 +235,13 @@ jobs:
 
   packaged-scientific-boundary:
     name: Packaged worker to Circuitscape smoke
+    # Keep both quick checks independently visible. Only PRs can omit packaging.
+    needs: [julia-dependency-security, workflow-policy]
+    if: >-
+      ${{ !cancelled() && (github.event_name != 'pull_request' ||
+      (needs.julia-dependency-security.result == 'success' &&
+       needs.workflow-policy.result == 'success' &&
+       needs.workflow-policy.outputs.docs_only != 'true')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -537,11 +544,28 @@ jobs:
     name: Workflow policy and actionlint
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    outputs:
+      docs_only: ${{ steps.scope.outputs.docs_only }}
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          fetch-depth: 2
           persist-credentials: false
+
+      - name: Check for documentation-only pull requests
+        id: scope
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # Compare the merge tree to the PR base. An unknown diff keeps the build.
+          if [[ "$PR_BASE" =~ ^[0-9a-f]{40}$ ]] && \
+             git diff --quiet --no-renames --ignore-submodules=none \
+               "$PR_BASE" "$GITHUB_SHA" -- . ':(exclude,top,glob)docs/**'; then
+            echo "docs_only=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Run repository workflow policy
         run: python3 scripts/check_workflows.py
