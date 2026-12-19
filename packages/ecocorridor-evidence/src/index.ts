@@ -1,4 +1,4 @@
-import directEvidenceManifest from "../../../benchmarks/ecocorridor/ridgeway/direct-evidence-manifest.json";
+import directEvidenceManifest from "../../../benchmarks/ecocorridor/ridgeway/direct-evidence-manifest.json" with { type: "json" };
 
 const PINNED_MANIFEST_SHA256 = "abf53dd7fa03956e8d076286e30d1ef3e5b35abf6a06952390b5366fdfef3c1e";
 const PINNED_PROJECTION_SHA256 = "57091a4776e255d597cf9561ad245c121786a5d2562e3227021c5ba38091f08e";

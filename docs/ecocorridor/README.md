@@ -128,6 +128,10 @@ no network call and contains only the CC0, direct-evidence-backed Ridgeway
 projection. Its deployment workflow remains blocked until the independent
 protected producer reruns the complete study on the exact deployment commit.
 
+### Recorded Ridgeway example
+
+With Node 24 and the locked workspace dependencies installed, run `pnpm --dir apps/ecocorridor-replay build:sample` from the repository root. The export at `dist/ridgeway/sample.json` contains the four safeguard map pairs, the 48-cell road mask, and recomputed percentages for the recorded synthetic candidate. This command does not run Circuitscape or qualify a replay for release. For the public fallback, use [Why I Built EcoCorridor](https://github.com/ash0ts/gi-scenario-studio/blob/9753dedce6d80cbc6c68c1ec0408bb83ec797dd0/docs/ecocorridor/articles/the-model-passed-we-sent-a-human-to-the-road.md).
+
 ## Credentials and cloud verification
 
 Never place credentials in repository files or renderer configuration.

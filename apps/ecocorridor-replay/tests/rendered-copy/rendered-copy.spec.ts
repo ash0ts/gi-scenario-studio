@@ -339,3 +339,59 @@ test("DOM-assembled prohibited copy is rejected by the rendered policy", async (
   }
   expect([...unexpectedNetwork]).toEqual([]);
 });
+
+test("article summary remains readable without JavaScript", async ({ browser }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false });
+  try {
+    await page.goto(REPLAY_ORIGIN);
+    await expect(page.getByRole("heading", { name: "Why I Built EcoCorridor" })).toBeVisible();
+    await expect(page.getByRole("article")).toContainText("48 cells");
+    await expect(page.getByRole("article")).toContainText("15%");
+  } finally {
+    await page.close();
+  }
+});
+
+test("recomputed road percentages leave the pinned evidence download intact", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Robustness board" }).click();
+  await expect(page.getByRole("table", { name: /Summed current/ })).toBeVisible();
+  await page.getByRole("button", { name: "Evidence package" }).click();
+  const pending = page.waitForEvent("download", { timeout: 5_000 });
+  await page.getByRole("button", { name: "Download evidence JSON" }).click();
+  const download = await pending;
+  expect(download.suggestedFilename()).toBe("ridgeway-crossing-static-decision-story.json");
+  expect(await download.failure()).toBeNull();
+});
+
+test("a changed result cannot use the verified replay or static export", async () => {
+  const { checkedReplay } = await import("../../src/replayData");
+  const projection = await checkedReplay();
+  // A changed cost is structurally sound and leaves all raster checks intact.
+  // It must still fail the same identity check as the evidence download.
+  projection.portfolios[0].costUsd! += 1;
+  await expect(checkedReplay(projection)).rejects.toThrow(/exact reviewed CC0 projection/);
+});
+
+test("all safeguard cases use one map scale and match their corresponding table row", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Robustness board" }).click();
+  const select = page.getByLabel("Scenario shown in matrix and map");
+  const table = page.getByRole("table", { name: /Summed current/ });
+  const options = await select.locator('option[value^="scenario_safeguard_guild_"]').evaluateAll(
+    (nodes) => nodes.map((node) => (node as HTMLOptionElement).value),
+  );
+  expect(options).toHaveLength(4);
+  const scales = new Set<string>();
+  for (const [index, id] of options.entries()) {
+    await select.selectOption(id);
+    const percentage = ["+47.35%", "+59.59%", "+65.65%", "+64.77%"][index];
+    await expect(table.getByRole("row").nth(index + 1)).toContainText(percentage);
+    await expect(page.locator(".replay-raster dl")).toContainText(percentage);
+    const map = page.getByRole("img", { name: /diagnostic current comparison/ });
+    const label = await map.getAttribute("aria-label");
+    expect(label).toContain("Shared current scale from zero to");
+    scales.add(label!.split("Shared current scale from zero to ")[1]);
+  }
+  expect(scales.size).toBe(1);
+});
