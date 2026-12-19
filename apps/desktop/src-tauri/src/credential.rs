@@ -1,6 +1,16 @@
-use keyring::Entry;
+#[cfg(target_os = "macos")]
+use apple_native_keyring_store::keychain::Store;
+#[cfg(all(
+    unix,
+    not(any(target_os = "macos", target_os = "ios", target_os = "android"))
+))]
+use dbus_secret_service_keyring_store::Store;
+use keyring_core::{CredentialStore, Entry};
 use serde::Serialize;
 use serde_json::Value;
+use std::sync::Arc;
+#[cfg(target_os = "windows")]
+use windows_native_keyring_store::Store;
 use zeroize::Zeroize;
 
 use crate::error::PlatformError;
@@ -36,7 +46,10 @@ fn validate_credential_id(value: &str) -> Result<(), PlatformError> {
 
 fn entry(credential_id: &str) -> Result<Entry, PlatformError> {
     validate_credential_id(credential_id)?;
-    Entry::new(SERVICE, credential_id)
+    // Use the same OS service and account names as the original keyring adapter.
+    let store: Arc<CredentialStore> =
+        Store::new().map_err(|error| PlatformError::credential(error.to_string(), true))?;
+    Entry::new_in_store(&store, SERVICE, credential_id)
         .map_err(|error| PlatformError::credential(error.to_string(), true))
 }
 
@@ -74,7 +87,7 @@ pub(crate) fn status(credential_id: String) -> Result<CredentialStatus, Platform
             secret.zeroize();
             true
         }
-        Err(keyring::Error::NoEntry) => false,
+        Err(keyring_core::Error::NoEntry) => false,
         Err(error) => return Err(PlatformError::credential(error.to_string(), true)),
     };
     Ok(CredentialStatus {
@@ -86,7 +99,7 @@ pub(crate) fn status(credential_id: String) -> Result<CredentialStatus, Platform
 
 pub(crate) fn delete(credential_id: String) -> Result<CredentialStatus, PlatformError> {
     match entry(&credential_id)?.delete_credential() {
-        Ok(()) | Err(keyring::Error::NoEntry) => Ok(CredentialStatus {
+        Ok(()) | Err(keyring_core::Error::NoEntry) => Ok(CredentialStatus {
             credential_id,
             stored: false,
             storage: "operating-system-keychain",

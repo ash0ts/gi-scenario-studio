@@ -1,4 +1,6 @@
 import type { Alternative, EvidenceItem } from "../types";
+import { inspectRuns, teachingSample } from "./teachingSample";
+import { guidedSummary } from "./guidedSummary";
 export { demoProject } from "./guidedSummary";
 
 export type GuidedFixture = typeof import("./guidedFixture.json");
@@ -31,8 +33,10 @@ const asAlternative = (item: (typeof fixture.alternatives)[number], colorIndex =
     .filter(([, count]) => Number(count) > 0)
     .map(([slot, count]) => `${count} ${slotLabels[slot] ?? slot} units`)
     .join(" · ");
+  const { accepted } = inspectRuns(item, fixture.storms);
   const volume = item.four_storm_outfall_volume_million_gallons;
   const screeningCheck = (ruleId: string) => item.screening.checks.find((check) => check.rule_id === ruleId)?.passes === true;
+  const qaPass = accepted === fixture.storms.length && screeningCheck("solver_qa");
   return {
     id: item.id,
     designId: item.design_id,
@@ -42,9 +46,9 @@ const asAlternative = (item: (typeof fixture.alternatives)[number], colorIndex =
     volume,
     peak: item.maximum_outfall_peak_cfs,
     reduction: item.outfall_volume_reduction_percent,
-    status: item.screening.meets_all_rules ? "meets" : "fails",
+    status: qaPass && item.screening.meets_all_rules ? "meets" : "fails",
     color: colors[colorIndex % colors.length],
-    exactRuns: item.storm_runs.length,
+    exactRuns: accepted,
     interventions,
     stormVolumes: item.storm_runs.map((run) => run.outfall_volume_million_gallons),
     retainedArtifacts: item.retained_artifacts,
@@ -53,8 +57,8 @@ const asAlternative = (item: (typeof fixture.alternatives)[number], colorIndex =
     volumeTargetPass: screeningCheck("aggregate_volume_reduction"),
     costCapPass: screeningCheck("present_value_cost_cap"),
     peakGuardrailPass: screeningCheck("no_outfall_peak_increase"),
-    qaPass: screeningCheck("solver_qa"),
-    meetsAllRules: item.screening.meets_all_rules,
+    qaPass,
+    meetsAllRules: qaPass && item.screening.meets_all_rules,
     worstPeakDelta: item.screening.worst_peak_change.delta_cfs,
     worstPeakStormId: item.screening.worst_peak_change.storm_id,
     worstPeakBaseline: item.screening.worst_peak_change.baseline_outfall_peak_cfs,
@@ -77,9 +81,7 @@ const shortHash = (value: string) => `${value.slice(0, 8)}…${value.slice(-8)}`
 const alternativeEvidence: Record<string, EvidenceItem> = Object.fromEntries(
   alternatives.map((alternative) => {
     const source = fixture.alternatives.find((item) => item.sequence === alternative.sequence)!;
-    const controlling = source.storm_runs.reduce((worst, run) =>
-      run.outfall_volume_million_gallons > worst.outfall_volume_million_gallons ? run : worst,
-    );
+    const { peak, volume, accepted } = inspectRuns(source, fixture.storms);
     const stormName = (stormId: string) => fixture.storms.find((storm) => storm.storm_id === stormId)?.name ?? stormId;
     const changes = Object.entries(source.additional_units)
       .filter(([, count]) => Number(count) > 0)
@@ -91,7 +93,9 @@ const alternativeEvidence: Record<string, EvidenceItem> = Object.fromEntries(
         kind: "alternative" as const,
         eyebrow: "Executed teaching alternative",
         title: `${alternative.id} · ${alternative.name}`,
-        subtitle: alternative.id === "ALT-207"
+        subtitle: !alternative.qaPass
+          ? "Quality checks failed. Withhold this result."
+          : alternative.id === "ALT-207"
           ? "Candidate to carry forward for site and feasibility review."
           : alternative.id === "ALT-017"
             ? "Low-cost caution — misses the volume target and increases a selected-storm peak."
@@ -100,8 +104,8 @@ const alternativeEvidence: Record<string, EvidenceItem> = Object.fromEntries(
               : alternative.id === "ALT-014"
                 ? "Performance extreme — strongest observed volume result with poor cost fit."
                 : "Fixed, result-independent artifact shortlist",
-        status: "exact" as const,
-        claim: `Exact SWMM result under documented synthetic assumptions; ${source.storm_runs.length} of 4 storm runs accepted.`,
+        status: alternative.qaPass ? "exact" as const : "warning" as const,
+        claim: `Exact SWMM result under documented synthetic assumptions; ${accepted} of ${fixture.storms.length} storm runs accepted.`,
         artifactsAvailable: source.retained_artifacts,
         runIds: source.storm_runs.map((run) => run.run_id),
         artifacts: source.storm_runs.flatMap((run) => Object.entries(run.artifacts).map(([label, path]) => ({
@@ -124,17 +128,21 @@ const alternativeEvidence: Record<string, EvidenceItem> = Object.fromEntries(
         fields: [
           { label: "Hydraulic result", value: "Exact under synthetic assumptions" },
           { label: "Design ID", value: source.design_id, mono: true },
-          { label: "Storm coverage", value: `${source.storm_runs.length} of 4 accepted exact runs` },
+          { label: "Storm coverage", value: `${accepted} of ${fixture.storms.length} accepted exact runs` },
           { label: "Four-storm outfall volume", value: `${alternative.volume.toFixed(3)} Mgal`, mono: true },
           { label: "Change from baseline", value: `−${alternative.reduction.toFixed(2)}%`, mono: true },
           { label: "Maximum outfall peak", value: `${alternative.peak.toFixed(2)} cfs`, mono: true },
           { label: "Teaching PV cost", value: `$${alternative.cost.toFixed(2)}k synthetic`, mono: true },
           { label: "Decision rules", value: alternative.meetsAllRules ? "PASSES ALL 4" : "DOES NOT PASS ALL 4", mono: true },
-          { label: "Controlling run", value: controlling.run_id, mono: true },
-          { label: "Input fingerprint", value: shortHash(controlling.input_sha256), mono: true },
-          { label: "Output fingerprint", value: shortHash(controlling.output_sha256), mono: true },
+          { label: "Largest volume", value: `${stormName(volume.storm_id)} · ${volume.outfall_volume_million_gallons.toFixed(3)} Mgal` },
+          { label: "Peak rule", value: `${stormName(peak.storm_id)} · ${peak.baseline_outfall_peak_cfs.toFixed(2)} → ${peak.outfall_peak_cfs.toFixed(2)} cfs` },
+          ...([["Volume", volume], ["Peak", peak]] as const).flatMap(([label, run]) => [
+            { label: `${label} run`, value: run.run_id, mono: true },
+            { label: `${label} input`, value: shortHash(run.input_sha256), mono: true },
+            { label: `${label} output`, value: shortHash(run.output_sha256), mono: true },
+          ]),
           { label: "Solver", value: `EPA SWMM ${fixture.solver.version} · ${shortHash(fixture.solver.sha256)}`, mono: true },
-          { label: "QA", value: `${controlling.qa_status.toUpperCase()} · continuity within 2% policy` },
+          { label: "QA", value: alternative.qaPass ? "ACCEPTED · continuity within 2% policy" : "QA failed" },
           { label: "Artifact coverage", value: `${source.storm_runs.length} storms × INP/RPT/OUT retained` },
         ],
         changes,
@@ -144,6 +152,8 @@ const alternativeEvidence: Record<string, EvidenceItem> = Object.fromEntries(
 );
 
 const baselineRuns = fixture.baseline.runs;
+const acceptedBaseline = baselineRuns.filter((run) => run.qa.status === "accepted").length;
+const acceptedJobs = evaluatedAlternatives.reduce((sum, item) => sum + item.exactRuns, acceptedBaseline);
 const largestRunoffError = Math.max(
   ...baselineRuns.map((run) => Math.abs(run.metrics.runoff_continuity_error_percent)),
 );
@@ -256,8 +266,8 @@ const evidence: Record<string, EvidenceItem> = {
     kind: "qa",
     eyebrow: "Executed baseline QA",
     title: "Continuity across four synthetic storms",
-    subtitle: "All four baseline executions accepted under the fixture policy",
-    status: "exact",
+    subtitle: `${acceptedBaseline} of ${fixture.storms.length} baseline executions accepted under the fixture policy`,
+    status: acceptedBaseline === fixture.storms.length ? "exact" : "warning",
     claim: "Exact baseline solver QA under the fixture continuity policy; not a reference comparison.",
     artifactsAvailable: true,
     runIds: baselineRuns.map((run) => run.run_id),
@@ -270,7 +280,7 @@ const evidence: Record<string, EvidenceItem> = {
       { label: "Largest runoff error", value: `${largestRunoffError.toFixed(3)}%`, mono: true },
       { label: "Largest flow-routing error", value: `${largestFlowError.toFixed(3)}%`, mono: true },
       { label: "Warning threshold", value: "±2.000%", mono: true },
-      { label: "QA status", value: `${fixture.job_accounting.completed_jobs} of ${fixture.job_accounting.expected_jobs} accepted` },
+      { label: "QA status", value: `${acceptedJobs} of ${fixture.job_accounting.expected_jobs} accepted` },
       { label: "Solver SHA-256", value: shortHash(fixture.solver.sha256), mono: true },
     ],
   },
@@ -294,4 +304,32 @@ const evidence: Record<string, EvidenceItem> = {
 };
 
 return { fixture, alternatives, evaluatedAlternatives, evidence };
+}
+
+/** The replay and its download describe a complete accepted ledger. Never open
+ * them when a partial response could turn the shell's totals into false claims. */
+export function openGuidedData(fixture: GuidedFixture): GuidedData {
+  const sample = teachingSample(fixture);
+  const data = buildGuidedData(fixture);
+  const runs = [...fixture.baseline.runs, ...fixture.alternatives.flatMap((item) => item.storm_runs)];
+  const { completedJobs, alternativeDesigns, stormCases } = guidedSummary;
+  if (fixture.schema_version !== guidedSummary.schemaVersion ||
+      fixture.job_accounting.completed_jobs !== completedJobs ||
+      fixture.job_accounting.expected_jobs !== completedJobs ||
+      fixture.job_accounting.storm_cases !== stormCases ||
+      fixture.job_accounting.unique_alternative_designs !== alternativeDesigns ||
+      fixture.alternatives.length !== alternativeDesigns ||
+      new Set(fixture.alternatives.map((item) => item.id)).size !== alternativeDesigns ||
+      runs.length !== completedJobs || new Set(runs.map((run) => run.run_id)).size !== completedJobs ||
+      data.evaluatedAlternatives.some((item) => !item.qaPass)) {
+    throw new Error("Cedar Trace needs a complete set of accepted storm runs.");
+  }
+  if (data.alternatives.length !== sample.designs.length || sample.designs.some((design) => {
+    const item = data.alternatives.find((entry) => entry.id === design.id);
+    return !item || item.meetsAllRules !== design.passes || item.costCapPass !== design.rules.cost ||
+      item.volumeTargetPass !== design.rules.volume || item.peakGuardrailPass !== design.rules.peak;
+  })) {
+    throw new Error("Cedar Trace screening checks disagree with the recorded storm runs.");
+  }
+  return data;
 }
