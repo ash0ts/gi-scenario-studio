@@ -217,7 +217,7 @@ def test_prepare_cli_writes_an_exact_offline_plan(tmp_path: Path) -> None:
     output = tmp_path / "usefulness-plan.json"
     completed = subprocess.run(
         [
-            str(ROOT / ".venv/bin/python"),
+            sys.executable,
             str(ROOT / "scripts/prepare_ecocorridor_usefulness_program.py"),
             "--source-repository",
             "ash0ts/gi-scenario-studio",
@@ -517,7 +517,7 @@ def test_protected_prepare_mode_rejects_missing_historical_bytes(tmp_path: Path)
     output = tmp_path / "must-not-exist.json"
     completed = subprocess.run(
         [
-            str(ROOT / ".venv/bin/python"),
+            sys.executable,
             str(ROOT / "scripts/prepare_ecocorridor_usefulness_program.py"),
             "--source-repository",
             "ash0ts/gi-scenario-studio",
