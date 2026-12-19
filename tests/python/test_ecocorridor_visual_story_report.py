@@ -692,6 +692,7 @@ def test_report_blocks_keep_caption_and_accessible_description(
         assert figure.alt_text in prose
 
 
+@pytest.mark.usefixtures("requires_wandb_reports")
 def test_real_wandb_sdk_serializes_four_hidden_exact_media_panels(
     fake_cloud: tuple[Any, _FakeApi],
 ) -> None:
@@ -989,6 +990,7 @@ def test_prior_report_prose_and_exact_body_are_immutable_artifact_members(
         _media_publisher(api=api, sdk=sdk).publish(plan)
 
 
+@pytest.mark.usefixtures("requires_wandb_reports")
 def test_markdown_tables_remain_native_text_blocks(fake_cloud: tuple[Any, _FakeApi]) -> None:
     import wandb_workspaces.reports.v2 as real_reports
     from ecocorridor_core.visual_story_report import _prose_blocks

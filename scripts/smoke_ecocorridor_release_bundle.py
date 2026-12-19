@@ -245,8 +245,8 @@ def validate_dependency_inventory(
         or inventory.get("application_version") != expected_version
         or inventory.get("source_commit_sha") != expected_source_commit
         or inventory.get("target") != expected_target
-        or inventory.get("julia_version") != "1.12.6"
-        or inventory.get("circuitscape_version") != "5.17.1"
+        or inventory.get("julia_version") != "1.13.5"
+        or inventory.get("circuitscape_version") != "6.2.1"
         or inventory.get("connectivity_mode") != "raster_pairwise_resistance"
         or not isinstance(packages, dict)
         or set(packages) != STAGED_RUNTIME_PACKAGES
@@ -601,7 +601,7 @@ def validate_hand_calculated_engine_result(result: object) -> None:
     if (
         result.get("status") != "SUCCEEDED"
         or result.get("engine_name") != "Circuitscape"
-        or result.get("circuitscape_version") != "5.17.1"
+        or result.get("circuitscape_version") != "6.2.1"
         or not math.isfinite(effective_resistance)
         or not math.isclose(
             effective_resistance,
@@ -678,8 +678,8 @@ def validate_engine_manifest(engine_root: Path, engine_manifest: Path) -> None:
     staged_digest = digest_tree(engine_root)
     if (
         manifest.get("engine_name") != "Circuitscape"
-        or manifest.get("julia_version") != "1.12.6"
-        or manifest.get("circuitscape_version") != "5.17.1"
+        or manifest.get("julia_version") != "1.13.5"
+        or manifest.get("circuitscape_version") != "6.2.1"
         or manifest.get("julia_runtime_sha256") != staged_digest
         or manifest.get("native_artifacts_sha256") != staged_digest
     ):

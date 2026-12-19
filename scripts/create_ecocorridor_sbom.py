@@ -7,7 +7,6 @@ import argparse
 import ast
 import hashlib
 import json
-import re
 import tomllib
 import uuid
 from dataclasses import dataclass
@@ -75,12 +74,20 @@ def pnpm_packages(path: Path) -> set[Component]:
     text = path.read_text(encoding="utf-8")
     packages = text.split("\npackages:\n", 1)[1].split("\nsnapshots:\n", 1)[0]
     components: set[Component] = set()
-    for match in re.finditer(r"^  ('.+'|\".+\"):\s*$", packages, re.MULTILINE):
-        key = ast.literal_eval(match.group(1))
+    # pnpm quotes scoped keys but emits plain keys for e.g. vite and axe-core.
+    # Read every package header, excluding the nested metadata beneath it.
+    for line in packages.splitlines():
+        if not line.startswith("  ") or line.startswith("   "):
+            continue
+        if not line.endswith(":"):
+            raise ValueError(f"Unexpected pnpm package record: {line!r}")
+        raw = line[2:-1]
+        key = ast.literal_eval(raw) if raw.startswith(("'", '"')) else raw
         name, separator, version = key.rpartition("@")
         version = version.split("(", 1)[0]
-        if separator and name and version and not version.startswith(("workspace:", "link:")):
-            components.add(Component("npm", name, version))
+        if not separator or not name or not version:
+            raise ValueError(f"Missing package identity in pnpm lock: {key!r}")
+        components.add(Component("npm", name, version))
     return components
 
 

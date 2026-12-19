@@ -469,8 +469,8 @@ export function Workspace({ mode, path, localPreview, preflight, reopenedProject
   return (
     <div className={`workspace-shell${evidenceOpen ? " evidence-visible" : ""}`}>
       <header className="workspace-header">
-        <button className="brand-button" type="button" onClick={onHome} disabled={!onHome} aria-label={onHome ? "Return to EcoCorridor home" : "EcoCorridor public replay"}>
-          <CorridorMark compact /><span><b>EcoCorridor</b><small>Scenario Studio</small></span>
+        <button className="brand-button" type="button" onClick={onHome} disabled={!onHome} aria-label={onHome ? "EcoCorridor Scenario Studio home" : "EcoCorridor Scenario Studio public replay"}>
+          <CorridorMark compact /><span><b>EcoCorridor</b>{" "}<small>Scenario Studio</small></span>
         </button>
         <div className="project-heading"><strong>{projectName}</strong><span>{flowLabel}</span></div>
         <div className="header-actions">
@@ -494,8 +494,8 @@ export function Workspace({ mode, path, localPreview, preflight, reopenedProject
             return (
               <li key={item.id} className={phaseBreak ? "phase-break" : ""}>
                 {phaseBreak && <span className="phase-label">{item.phase}</span>}
-                <button type="button" className={active ? "is-active" : complete ? "is-complete" : ""} onClick={() => navigate(item.id)} aria-current={active ? "step" : undefined} aria-label={item.label} title={item.label}>
-                  <span className="step-marker">{complete ? <Icon name="check" /> : String(index + 1).padStart(2, "0")}</span>
+                <button type="button" className={active ? "is-active" : complete ? "is-complete" : ""} onClick={() => navigate(item.id)} aria-current={active ? "step" : undefined} title={item.label}>
+                  <span aria-hidden="true" className="step-marker">{complete ? <Icon name="check" /> : String(index + 1).padStart(2, "0")}</span>
                   <span>{item.label}</span>
                 </button>
               </li>

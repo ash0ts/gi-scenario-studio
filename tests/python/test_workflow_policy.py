@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 import subprocess
 from pathlib import Path
 from types import ModuleType
@@ -751,10 +752,76 @@ def test_pages_crawls_rendered_copy_before_uploading_the_public_replay() -> None
     ) < build_job.index("uses: actions/upload-pages-artifact")
 
 
+def test_packaging_filter_only_applies_to_pull_requests(policy: ModuleType) -> None:
+    workflow = _ecocorridor_workflows()[policy.ECOCORRIDOR_CI_WORKFLOW]
+    jobs = {name: lines for _, name, lines in policy._job_blocks(workflow.splitlines())}
+    for event in ("pull_request", "merge_group", "workflow_dispatch"):
+        assert policy._declares_event(workflow, event)
+    for gate in ("workflow-policy", "julia-dependency-security"):
+        assert not any(line.startswith("    if:") for line in jobs[gate])
+    assert "      docs_only: ${{ steps.scope.outputs.docs_only }}" in jobs["workflow-policy"]
+    job = jobs["packaged-scientific-boundary"]
+    assert "    needs: [julia-dependency-security, workflow-policy]" in job
+    condition = policy._yaml_value_block(job, job.index("    if: >-"), 4)
+    assert " ".join(line.strip() for line in condition[1:] if line.strip()) == (
+        "${{ !cancelled() && (github.event_name != 'pull_request' || "
+        "(needs.julia-dependency-security.result == 'success' && "
+        "needs.workflow-policy.result == 'success' && "
+        "needs.workflow-policy.outputs.docs_only != 'true')) }}"
+    )
+
+
+def test_packaging_scope_compares_both_sides_of_git_changes(
+    policy: ModuleType, tmp_path: Path
+) -> None:
+    workflow = _ecocorridor_workflows()[policy.ECOCORRIDOR_CI_WORKFLOW]
+    (step,) = policy._named_steps(workflow, "Check for documentation-only pull requests")
+    lines = step.splitlines()
+    script = policy._run_source(lines, 0, len(lines))
+
+    def git(*args: str) -> str:
+        return subprocess.check_output(["git", *args], cwd=tmp_path, text=True).strip()
+
+    def docs_only(base: str) -> bool:
+        git("add", "-A")
+        output = tmp_path / ".git" / "scope"
+        output.write_text("", encoding="utf-8")
+        subprocess.run(
+            ["bash", "-euc", script],
+            cwd=tmp_path,
+            check=True,
+            timeout=10,
+            env=dict(
+                os.environ, PR_BASE=base, GITHUB_SHA=git("write-tree"), GITHUB_OUTPUT=str(output)
+            ),
+        )
+        return output.read_text(encoding="utf-8").strip() == "docs_only=true"
+
+    git("init", "--quiet")
+    worker = tmp_path / "worker.py"
+    worker.write_text("original worker", encoding="utf-8")
+    git("add", "worker.py")
+    base = git("write-tree")
+    docs = tmp_path / "docs" / "ecocorridor"
+    docs.mkdir(parents=True)
+    (docs / "notes.md").write_text("new notes", encoding="utf-8")
+    assert docs_only(base)
+    assert not docs_only("a" * 40)  # Missing history must keep the build.
+    worker.rename(docs / "worker.py")
+    assert not docs_only(base)
+    worker.write_text("new worker", encoding="utf-8")
+    assert not docs_only(base)
+
+
 def test_packaged_boundary_preserves_verifiable_success_evidence_without_masking_failure() -> None:
     root = Path(__file__).resolve().parents[2]
     workflow = (root / ".github/workflows/ecocorridor-ci.yml").read_text(encoding="utf-8")
     job = workflow.split("  packaged-scientific-boundary:", 1)[1].split("\n  eco-frontend:", 1)[0]
+    assert (
+        job.index("scripts/install_ecocorridor_geospatial_runtime.py")
+        < job.index("scripts/build_ecocorridor_worker.py")
+        < job.index("scripts/build_ecocorridor_engine.jl")
+    )
     smoke = job.split("- name: Execute staged scientific boundary offline", 1)[1].split(
         "- name: Preserve packaged-boundary evidence", 1
     )[0]

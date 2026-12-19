@@ -52,7 +52,7 @@ _REQUIRED_CASES = {
         1.0e-8,
     ),
     "official_circuitscape_sgverify4": (
-        "CIRCUITSCAPE_5_17_1_OFFICIAL_FIXTURE",
+        "CIRCUITSCAPE_6_2_1_OFFICIAL_FIXTURE",
         15,
         None,
         5.0e-8,
@@ -72,7 +72,7 @@ class EngineConformanceCase(ContractModel):
     ]
     authority: Literal[
         "HAND_CALCULATED_ANALYTIC",
-        "CIRCUITSCAPE_5_17_1_OFFICIAL_FIXTURE",
+        "CIRCUITSCAPE_6_2_1_OFFICIAL_FIXTURE",
     ]
     exact_engine_execution: Literal[True] = True
     passed: Literal[True] = True
@@ -88,9 +88,7 @@ class EngineConformanceCase(ContractModel):
 
     @model_validator(mode="after")
     def validate_conformance_case(self) -> Self:
-        authority, pair_count, expected_scalar, tolerance = _REQUIRED_CASES[
-            self.case_id
-        ]
+        authority, pair_count, expected_scalar, tolerance = _REQUIRED_CASES[self.case_id]
         required_artifacts = {
             "resistance",
             "focal",
@@ -124,26 +122,22 @@ class EngineConformanceCase(ContractModel):
             )
         ):
             raise ValueError("hand-calculated conformance value differs")
-        expected_digest = canonical_sha256(
-            self.model_dump(mode="json", exclude={"case_sha256"})
-        )
+        expected_digest = canonical_sha256(self.model_dump(mode="json", exclude={"case_sha256"}))
         if self.case_sha256 != expected_digest:
             raise ValueError("engine conformance case digest differs")
         return self
 
 
 class EngineBuildProvenanceReceipt(ContractModel):
-    schema_version: Literal["ecocorridor-engine-provenance/v1.0"] = (
-        ENGINE_PROVENANCE_SCHEMA
-    )
+    schema_version: Literal["ecocorridor-engine-provenance/v1.0"] = ENGINE_PROVENANCE_SCHEMA
     trust_profile: Literal["PROTECTED_GITHUB_ATTESTED_SIGNED_RELEASE"] = (
         "PROTECTED_GITHUB_ATTESTED_SIGNED_RELEASE"
     )
     test_only: Literal[False] = False
     publishable: Literal[True] = True
-    source_repository: Literal[
-        "https://github.com/ash0ts/gi-scenario-studio"
-    ] = ENGINE_PROVENANCE_REPOSITORY
+    source_repository: Literal["https://github.com/ash0ts/gi-scenario-studio"] = (
+        ENGINE_PROVENANCE_REPOSITORY
+    )
     source_commit: str = Field(pattern=r"^[0-9a-f]{40}$")
     source_ref: Literal["refs/heads/main"] = "refs/heads/main"
     producer_workflow: Literal[".github/workflows/ecocorridor-release.yml"] = (
@@ -152,28 +146,27 @@ class EngineBuildProvenanceReceipt(ContractModel):
     producer_run_id: int = Field(gt=0)
     producer_run_attempt: int = Field(gt=0)
     producer_url: str
-    release_version: str = Field(pattern=r"^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)$")
+    release_version: str = Field(
+        pattern=r"^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)$"
+    )
     target: Literal["macos-arm64", "macos-x64", "windows-x64"]
     engine_name: Literal["Circuitscape"] = "Circuitscape"
-    engine_version: Literal["5.17.1"] = "5.17.1"
-    julia_version: Literal["1.12.6"] = "1.12.6"
+    engine_version: Literal["6.2.1"] = "6.2.1"
+    julia_version: Literal["1.13.5"] = "1.13.5"
     engine_executable_sha256: Sha256Digest
     engine_manifest_sha256: Sha256Digest
     engine_manifest_file_sha256: Sha256Digest
     release_manifest_sha256: Sha256Digest
     release_manifest_signature_sha256: Sha256Digest
     release_resource_public_key_sha256: Sha256Digest
-    conformance_cases: tuple[EngineConformanceCase, ...] = Field(
-        min_length=3, max_length=3
-    )
+    conformance_cases: tuple[EngineConformanceCase, ...] = Field(min_length=3, max_length=3)
     conformance_suite_sha256: Sha256Digest
     receipt_sha256: Sha256Digest
 
     @model_validator(mode="after")
     def validate_production_receipt(self) -> Self:
         expected_url = (
-            "https://github.com/ash0ts/gi-scenario-studio/actions/runs/"
-            f"{self.producer_run_id}"
+            f"https://github.com/ash0ts/gi-scenario-studio/actions/runs/{self.producer_run_id}"
         )
         if self.producer_run_attempt > 1:
             accepted_urls = {
@@ -185,9 +178,9 @@ class EngineBuildProvenanceReceipt(ContractModel):
         if self.producer_url not in accepted_urls:
             raise ValueError("engine provenance producer URL is not canonical")
         ordered = tuple(sorted(self.conformance_cases, key=lambda item: item.case_id))
-        if self.conformance_cases != ordered or {
-            item.case_id for item in ordered
-        } != set(_REQUIRED_CASES):
+        if self.conformance_cases != ordered or {item.case_id for item in ordered} != set(
+            _REQUIRED_CASES
+        ):
             raise ValueError("engine provenance conformance suite is incomplete")
         cases_payload = [item.model_dump(mode="json") for item in ordered]
         if self.conformance_suite_sha256 != canonical_sha256(cases_payload):
@@ -200,15 +193,11 @@ class EngineBuildProvenanceReceipt(ContractModel):
 
 
 class EngineAttestationVerification(ContractModel):
-    schema_version: Literal[
-        "ecocorridor-engine-attestation-verification/v1.0"
-    ] = ENGINE_ATTESTATION_SCHEMA
-    verifier: Literal["GH_SIGSTORE_ATTESTATION_VERIFY"] = (
-        "GH_SIGSTORE_ATTESTATION_VERIFY"
+    schema_version: Literal["ecocorridor-engine-attestation-verification/v1.0"] = (
+        ENGINE_ATTESTATION_SCHEMA
     )
-    repository: Literal["ash0ts/gi-scenario-studio"] = (
-        ENGINE_PROVENANCE_REPOSITORY_SLUG
-    )
+    verifier: Literal["GH_SIGSTORE_ATTESTATION_VERIFY"] = "GH_SIGSTORE_ATTESTATION_VERIFY"
+    repository: Literal["ash0ts/gi-scenario-studio"] = ENGINE_PROVENANCE_REPOSITORY_SLUG
     signer_workflow: Literal[
         "github.com/ash0ts/gi-scenario-studio/.github/workflows/ecocorridor-release.yml"
     ] = ENGINE_PROVENANCE_SIGNER
@@ -247,9 +236,7 @@ AttestationRunner = Callable[[Sequence[str]], str]
 def _default_attestation_runner(arguments: Sequence[str]) -> str:
     executable = shutil.which("gh")
     if executable is None:
-        raise EngineProvenanceError(
-            "GitHub CLI is required to verify production engine provenance"
-        )
+        raise EngineProvenanceError("GitHub CLI is required to verify production engine provenance")
     command = [executable, *arguments]
     environment = {
         key: value
@@ -324,17 +311,14 @@ class GithubAttestedEngineProvenanceVerifier:
             maximum=MAX_PROVENANCE_BYTES,
         )
         try:
-            receipt = EngineBuildProvenanceReceipt.model_validate_json(
-                receipt_file.read_bytes()
-            )
+            receipt = EngineBuildProvenanceReceipt.model_validate_json(receipt_file.read_bytes())
         except ValueError as exc:
             raise EngineProvenanceError("engine provenance receipt is invalid") from exc
         receipt_file_sha = sha256_file(receipt_file)
         if (
             receipt.engine_executable_sha256 != expected_engine_sha256
             or receipt.engine_manifest_sha256 != expected_engine_manifest_sha256
-            or receipt.engine_manifest_file_sha256
-            != expected_engine_manifest_file_sha256
+            or receipt.engine_manifest_file_sha256 != expected_engine_manifest_file_sha256
             or (
                 expected_source_repository is not None
                 and receipt.source_repository != expected_source_repository

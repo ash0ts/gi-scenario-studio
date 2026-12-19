@@ -25,10 +25,9 @@ fail CI. Existing accepted findings must be listed by advisory ID in
 and include an expiry date; package-wide or permanent vulnerability suppressions
 are not accepted.
 
-The current `glib` exception is a temporary acceptance for Tauri's transitive
-Linux GTK3 stack. It does not assert that the affected crate is safe, and it
-expires with the maintenance-only gtk-rs, `proc-macro-error`, and `unic`
-exceptions on 2026-11-01.
+The lockfiles currently have no accepted advisory exceptions. Keep the native
+credential stores, Tauri runtime, and both desktop lockfiles in scope when
+updating the shared dependency baseline.
 
 The same scan inventories all dependency licenses. CI rejects license
 expressions containing AGPL or SSPL identifiers and reports unknown or

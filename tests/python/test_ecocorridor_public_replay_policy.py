@@ -704,13 +704,38 @@ def test_public_replay_rejects_unclassified_binary_images(
         )
 
 
+@pytest.fixture
+def locked_font_source(
+    checker: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Path:
+    # Python-only CI has no pnpm install. Never mask a partial or stale installation.
+    if not (checker.PUBLIC_REPLAY_APP / "node_modules").exists():
+        app = tmp_path / "replay"
+        app.mkdir()
+        manifest = (checker.PUBLIC_REPLAY_APP / "package.json").read_bytes()
+        (app / "package.json").write_bytes(manifest)
+        pins = json.loads(manifest)["dependencies"]
+        for name in checker.APPROVED_FONT_PACKAGES:
+            package = app / "node_modules" / name
+            files = package / "files"
+            files.mkdir(parents=True)
+            (package / "package.json").write_text(
+                json.dumps({"name": name, "version": pins[name]}), encoding="utf-8"
+            )
+            (files / f"{package.name}-latin-400-normal.woff2").write_bytes(name.encode())
+        monkeypatch.setattr(checker, "PUBLIC_REPLAY_APP", app)
+
+    return (
+        checker.PUBLIC_REPLAY_APP
+        / "node_modules/@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-400-normal.woff2"
+    )
+
+
 def test_public_replay_rejects_font_bytes_outside_locked_font_packages(
-    checker: ModuleType, tmp_path: Path
+    checker: ModuleType, tmp_path: Path, locked_font_source: Path
 ) -> None:
     root, fixture, projection, trust, manifest = _inputs(tmp_path)
-    (root / "assets" / "unreviewed-location-font.woff2").write_bytes(
-        b"not a locked font package file"
-    )
+    (root / "assets" / locked_font_source.name).write_bytes(locked_font_source.read_bytes() + b"x")
 
     with pytest.raises(ValueError, match="exact locked source package"):
         checker.validate_and_inventory(
@@ -724,15 +749,11 @@ def test_public_replay_rejects_font_bytes_outside_locked_font_packages(
 
 
 def test_public_replay_records_exact_locked_font_source(
-    checker: ModuleType, tmp_path: Path
+    checker: ModuleType, tmp_path: Path, locked_font_source: Path
 ) -> None:
     root, fixture, projection, trust, manifest = _inputs(tmp_path)
-    source = (
-        checker.PUBLIC_REPLAY_APP
-        / "node_modules/@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-400-normal.woff2"
-    )
     emitted = root / "assets" / "atkinson-hyperlegible-latin-400-normal-buildhash.woff2"
-    emitted.write_bytes(source.read_bytes())
+    emitted.write_bytes(locked_font_source.read_bytes())
 
     payload = checker.validate_and_inventory(
         root,

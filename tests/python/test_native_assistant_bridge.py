@@ -400,6 +400,7 @@ def test_packaged_runtime_uses_native_bridges_and_legacy_requires_explicit_test_
     assert legacy._use_native_agents is False
 
 
+@pytest.mark.usefixtures("requires_weave")
 def test_feedback_attaches_only_after_exact_native_trace_and_run_readback(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

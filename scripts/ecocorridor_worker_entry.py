@@ -75,6 +75,7 @@ def _probe_professional_runtime() -> dict[str, bool]:
 
     import agents
     import numpy
+    import wandb
     import weave
     from pydantic import BaseModel
     from scenario_platform.observability import redact_external_identifiers
@@ -82,8 +83,6 @@ def _probe_professional_runtime() -> dict[str, bool]:
     from sklearn.ensemble import ExtraTreesClassifier, ExtraTreesRegressor
     from weave.integrations.openai_agents.openai_agents import WeaveTracingProcessor
     from weave.utils import sanitize
-
-    import wandb
 
     if not getattr(agents, "__version__", ""):
         raise RuntimeError("The OpenAI Agents SDK is unavailable.")
@@ -120,6 +119,10 @@ def _probe_professional_runtime() -> dict[str, bool]:
         raise RuntimeError("SciPy Sobol sampling is unavailable.")
     if not ((sobol >= 0.0).all() and (sobol < 1.0).all()):
         raise RuntimeError("SciPy Sobol sampling returned values outside its unit cube.")
+    # A failed direction-table load can leave two identical, finite points.
+    # The first two Sobol points must straddle the midpoint on every axis.
+    if ((sobol[0] < 0.5) == (sobol[1] < 0.5)).any():
+        raise RuntimeError("SciPy Sobol sampling failed the two-point balance check.")
 
     features = numpy.asarray([[0.0], [1.0], [2.0], [3.0]])
     regressor = ExtraTreesRegressor(n_estimators=4, random_state=17, n_jobs=1).fit(
@@ -225,9 +228,8 @@ def packaged_runtime_inventory() -> dict[str, object]:
     import scipy
     import shapely
     import sklearn
-    import weave
-
     import wandb
+    import weave
 
     return {
         "schema_version": "1.0",

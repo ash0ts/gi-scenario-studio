@@ -176,9 +176,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     "plan_sha256": plan.plan_sha256,
                     "article_sha256": plan.article.article_sha256,
                     "source_report_url": plan.source.historical_report_url,
-                    "source_report_blocks_sha256": (
-                        plan.source.historical_report_blocks_sha256
-                    ),
+                    "source_report_blocks_sha256": (plan.source.historical_report_blocks_sha256),
                     "new_report_created": False,
                     "source_report_mutated": False,
                 },
@@ -194,9 +192,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if source_commit != frozen_plan.source.source_commit:
         raise SystemExit("frozen Report plan belongs to another source commit")
 
-    import wandb_workspaces.reports.v2 as reports
-
     import wandb
+    import wandb_workspaces.reports.v2 as reports
 
     def read_sources():
         return _source_reader(

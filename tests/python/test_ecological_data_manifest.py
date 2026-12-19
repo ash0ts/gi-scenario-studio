@@ -293,7 +293,7 @@ def test_repository_ecological_manifest_is_exhaustive_and_valid(checker: ModuleT
     assert checker.main() == 0
 
 
-def test_current_ridgeway_recomputes_to_verified_direct_evidence() -> None:
+def test_retained_ridgeway_recomputes_under_its_original_solver_contract() -> None:
     root = Path(__file__).resolve().parents[2]
     command = [
         sys.executable,
@@ -305,16 +305,13 @@ def test_current_ridgeway_recomputes_to_verified_direct_evidence() -> None:
     ]
     verified = subprocess.run(command, check=False, capture_output=True, text=True)
     assert verified.returncode == 0, verified.stderr
-    assert "VERIFIED_DIRECT_EVIDENCE" in verified.stdout
+    assert "VERIFIED_DIRECT_EVIDENCE_RETAINED_5_17_1" in verified.stdout
 
-    explicit_historical_permission_does_not_change_current_evidence = subprocess.run(
+    historical_check = subprocess.run(
         [*command, "--allow-historical-blocked"],
         check=False,
         capture_output=True,
         text=True,
     )
-    assert explicit_historical_permission_does_not_change_current_evidence.returncode == 0
-    assert (
-        "VERIFIED_DIRECT_EVIDENCE"
-        in explicit_historical_permission_does_not_change_current_evidence.stdout
-    )
+    assert historical_check.returncode == 0
+    assert "VERIFIED_DIRECT_EVIDENCE_RETAINED_5_17_1" in historical_check.stdout

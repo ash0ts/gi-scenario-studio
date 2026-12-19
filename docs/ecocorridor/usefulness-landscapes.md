@@ -87,7 +87,7 @@ itself into a self-consistent manifest. Production execution therefore also
 verifies a GitHub/Sigstore attestation over an engine-provenance receipt emitted
 by the protected signed-release workflow. The receipt binds the exact
 executable and manifest to the signed release inventory and exact packaged
-results for the 4-ohm series case, 1-ohm parallel case, and Circuitscape 5.17.1
+results for the 4-ohm series case, 1-ohm parallel case, and Circuitscape 6.2.1
 official `sgVerify4` fixture. The repository, protected workflow, main-branch
 source digest, and non-self-hosted builder policy are all enforced.
 

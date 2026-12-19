@@ -19,12 +19,12 @@ import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from importlib.util import find_spec
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Literal, NoReturn
+from typing import TYPE_CHECKING, Any, Literal, NoReturn
 from urllib.parse import urlsplit
 
-from agents import RunContextWrapper
 from pydantic import Field, model_validator
 
 from .contracts import ContractModel, canonical_sha256
@@ -66,6 +66,11 @@ from .review_brief_agent_runtime import (
     _write_frame,
     safe_child_error_code,
 )
+
+# The SDK resolves these annotations from module globals when it builds tools.
+# Pure snapshot validation and framed error handling work without the optional SDK.
+if TYPE_CHECKING or find_spec("agents") is not None:
+    from agents import RunContextWrapper
 
 _ALIAS = re.compile(r"^(?:F|E|S)[1-9][0-9]{0,3}$")
 _SAFE_MODEL_INPUT = (
@@ -392,9 +397,7 @@ class _InvocationContext:
                     "REVIEW_BRIEF_AGENT_FINDING_TRAVERSAL_INCOMPLETE"
                 )
         elif not set(selected).issubset(self.inspected_finding_aliases):
-            raise ReviewBriefAgentRuntimeError(
-                "REVIEW_BRIEF_AGENT_SELECTED_FINDING_NOT_INSPECTED"
-            )
+            raise ReviewBriefAgentRuntimeError("REVIEW_BRIEF_AGENT_SELECTED_FINDING_NOT_INSPECTED")
         if (
             self.traversal_mode == "FORCED_EXHAUSTIVE"
             and self.resolved_evidence_aliases != expected_evidence

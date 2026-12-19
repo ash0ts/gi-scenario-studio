@@ -9,14 +9,24 @@ import json
 import tarfile
 import tempfile
 from pathlib import Path, PurePosixPath
-from types import SimpleNamespace
 
 import package_ridgeway_evidence as packager
+from ecocorridor_core.guided_evidence import RETAINED_ARCHIVE_SHA256, RETAINED_MANIFEST_SHA256
 
 MAX_FILES = 50_000
 MAX_MEMBER_BYTES = 512 * 1024 * 1024
 MAX_TOTAL_BYTES = 4 * 1024 * 1024 * 1024
-FROZEN_NON_SCIENTIFIC_WORKFLOW_SHA256 = {
+# These identities are specific to the immutable local reference. A new
+# producer must use current reviewed sources and the current protocol.
+RETAINED_PACKAGER_SHA256 = "744d4d96fb283de529292be0818cc4e8999a4ee506d4ab15bdc7b5fc636566f5"
+RETAINED_ENGINE_SHA256 = {
+    "Manifest.toml": "a76928f793fe706ac94366a2353f474d4c27e629550a2e86d7278d7f21aba21e",
+    "Project.toml": "53632fcc29020a65f47fcbdae3667f891c536eeea84eae27959d2fe5f63e97b4",
+    "src/EcoCorridorEngine.jl": "2434de3ea6546725c693a495f625f38ecabc1dae3579b95d5d47a975293b0b53",
+}
+RETAINED_WORKFLOW_SHA256 = {
+    "study_orchestrator": "bf830ba28fbd303852e43244fbceb2f166099ff3208ef8207dfd9cc3d9f3916d",
+    "python_protocol_parser": "bac5f95c0550c14a5a41678cfd25cbb63c81b2114681e871bcb8bd2912884555",
     "contracts": "eb6ed9a71274792a823bd0610264a6c88f667abad01c740f3ce76a7848140694",
     "python_project_manifest": "c6336128b76ecb155deaf588a3a606db5c4e1ed37602effb2aa5945e8d8a4103",
     "python_dependency_lock": "bd6c973cb3ae467c17361360aee597616b24c9827cb341f8cbd7dde574f577f5",
@@ -68,35 +78,26 @@ def extract_regular_archive(archive_path: Path, destination: Path) -> None:
                 raise ValueError(f"Ridgeway archive member is truncated: {member.name}")
 
 
-def portable_packager_temporary_directory(*args: object, **kwargs: object):
-    """Preserve the retained packager while making its scratch root portable."""
+def retained_sources(evidence_root: Path) -> packager.RetainedSources:
+    """Compare archived bytes as data only. Never import or execute them."""
 
-    if kwargs.get("dir") == "/private/tmp" and not Path("/private/tmp").is_dir():
-        kwargs["dir"] = None
-    return tempfile.TemporaryDirectory(*args, **kwargs)
+    def pinned(relative: str, expected: str) -> Path:
+        path = evidence_root / relative
+        if path.is_symlink() or not path.is_file() or digest(path) != expected:
+            raise ValueError(f"retained source identity differs: {relative}")
+        return path
 
-
-def reviewed_workflow_sources_for_retained_study(
-    evidence_root: Path,
-    current_sources: dict[str, Path],
-) -> dict[str, Path]:
-    """Keep scientific source checks current without rewriting old evidence.
-
-    The retained study predates additive public contracts and optional
-    agent/report dependencies. Its exact contract/project/lock bytes remain
-    independently pinned here and by the signed archive index. All executable
-    scientific modules continue to resolve to the current reviewed source.
-    """
-
-    sources = dict(current_sources)
-    for label, expected_sha256 in FROZEN_NON_SCIENTIFIC_WORKFLOW_SHA256.items():
-        current = sources[label]
-        relative = f"{label}{current.suffix or '.bin'}"
-        retained = evidence_root / "workflow-snapshot" / relative
-        if retained.is_symlink() or not retained.is_file() or digest(retained) != expected_sha256:
-            raise ValueError(f"retained non-scientific workflow identity differs: {label}")
-        sources[label] = retained
-    return sources
+    engine = packager.reviewed_engine_sources()
+    for name, expected in RETAINED_ENGINE_SHA256.items():
+        engine[name] = pinned(f"engine-snapshot/{name}", expected)
+    workflow = packager.reviewed_workflow_sources()
+    for label, expected in RETAINED_WORKFLOW_SHA256.items():
+        workflow[label] = pinned(f"workflow-snapshot/{label}{workflow[label].suffix}", expected)
+    return packager.RetainedSources(
+        engine,
+        workflow,
+        pinned("report-snapshot/package_ridgeway_evidence.py", RETAINED_PACKAGER_SHA256),
+    )
 
 
 def verify(
@@ -146,25 +147,15 @@ def verify(
         recomputed_publish.mkdir()
         recomputed_desktop.parent.mkdir()
         extract_regular_archive(archive_path, evidence_root)
-        # The immutable report packager was captured on macOS and its exact
-        # bytes are part of the evidence contract. Adapt only its scratch-root
-        # lookup on other platforms; all recomputed output is still compared
-        # byte-for-byte with the committed evidence.
-        retained_tempfile = packager.tempfile
-        retained_workflow_resolver = packager.reviewed_workflow_sources
-        compatible_workflow_sources = reviewed_workflow_sources_for_retained_study(
+        retained = digest(direct_path) == RETAINED_MANIFEST_SHA256
+        if retained and bundle["sha256"] != RETAINED_ARCHIVE_SHA256:
+            raise ValueError("Retained archive identity differs")
+        packager.package(
             evidence_root,
-            retained_workflow_resolver(),
+            recomputed_publish,
+            recomputed_desktop,
+            retained=retained_sources(evidence_root) if retained else None,
         )
-        packager.tempfile = SimpleNamespace(
-            TemporaryDirectory=portable_packager_temporary_directory
-        )
-        packager.reviewed_workflow_sources = lambda: dict(compatible_workflow_sources)
-        try:
-            packager.package(evidence_root, recomputed_publish, recomputed_desktop)
-        finally:
-            packager.tempfile = retained_tempfile
-            packager.reviewed_workflow_sources = retained_workflow_resolver
         # The immutable local archive predates publication of these two
         # top-level ledger identities, but its bundle index already pins both.
         # Accept only that exact metadata enrichment and the resulting manifest
@@ -210,7 +201,7 @@ def verify(
             raise ValueError(
                 "Ridgeway semantic recomputation differs from ridgewayReleaseTrust.json"
             )
-    return "VERIFIED_DIRECT_EVIDENCE"
+    return "VERIFIED_DIRECT_EVIDENCE_RETAINED_5_17_1" if retained else "VERIFIED_DIRECT_EVIDENCE"
 
 
 def main() -> int:

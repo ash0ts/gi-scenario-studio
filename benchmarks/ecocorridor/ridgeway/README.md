@@ -10,8 +10,8 @@ The repository retains two deliberately distinct packages:
 - `ridgeway-direct-evidence-4858c0a48841.tar.gz` is checksum-pinned historical
   v1.0 benchmark material. It predates the current model identity and v1.1
   semantic/resource evidence contract and is never loaded as the active replay.
-- `ridgeway-direct-evidence-a0dc6b763347.tar.gz` is the locally verified current
-  package. It contains 1,536 accepted matrix jobs and 60 accepted current-map
+- `ridgeway-direct-evidence-a0dc6b763347.tar.gz` is the locally verified
+  Circuitscape 5.17.1 reference package. It contains 1,536 accepted matrix jobs and 60 accepted current-map
   jobs, 1,596 whole-process-tree exit confirmations, one resource observation
   per job, and the complete current v1.2 UI projection. Its archive SHA-256 is
   `a0dc6b7633475824d36cd9ab18ee38088208561ba680fed022fc7b6d65ac7168`.
@@ -39,7 +39,8 @@ PYTHONPATH=python .venv/bin/python \
 ## Run the direct study
 
 The resumable runner uses the committed Julia project and requires the pinned
-Julia 1.12.6 runtime, Circuitscape 5.17.1 depot, and an external evidence
+[provisioned Julia 1.13.5 runtime](../../../julia/EcoCorridorEngine/MANIFEST_REQUIRED.md),
+Circuitscape 6.2.1 depot, and an external evidence
 directory. The study is first written outside Git; after every required direct
 job and teaching-role check succeeds, `scripts/publish_ridgeway_evidence.py`
 validates and packages the accepted artifacts for local replay verification:
@@ -48,7 +49,7 @@ validates and packages the accepted artifacts for local replay verification:
 PYTHONPATH=python .venv/bin/python \
   benchmarks/ecocorridor/ridgeway/run_direct_study.py \
   --output /path/outside/repository/ridgeway-evidence \
-  --julia .toolchains/julia-1.12.6/bin/julia \
+  --julia .toolchains/ecocorridor-julia/bin/julia \
   --project julia/EcoCorridorEngine \
   --depot .julia-depot \
   --workers 4

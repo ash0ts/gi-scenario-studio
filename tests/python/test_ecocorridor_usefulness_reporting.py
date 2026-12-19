@@ -75,9 +75,7 @@ def _historical_campaign_bytes() -> tuple[bytes, object]:
     dataset = module.build_ridgeway_review_brief_dataset(resource)
     campaign = module._perfect_campaign(dataset)
     payload = (
-        json.dumps(campaign.model_dump(mode="json"), sort_keys=True, indent=2).encode(
-            "utf-8"
-        )
+        json.dumps(campaign.model_dump(mode="json"), sort_keys=True, indent=2).encode("utf-8")
         + b"\n"
     )
     return payload, campaign
@@ -96,9 +94,7 @@ def _historical_receipts(campaign: object) -> tuple[bytes, bytes]:
         "head_sha": campaign.source_commit,
         "event": "workflow_dispatch",
         "conclusion": "success",
-        "url": (
-            f"https://github.com/{campaign.source_repository}/actions/runs/{run_id}"
-        ),
+        "url": (f"https://github.com/{campaign.source_repository}/actions/runs/{run_id}"),
         "artifact": {
             "id": 45678,
             "name": "ecocorridor-review-brief-evaluation",
@@ -120,6 +116,7 @@ def _historical_receipts(campaign: object) -> tuple[bytes, bytes]:
         "video_rendered": False,
         "video_logged": False,
     }
+
     def serialize(value: object) -> bytes:
         return json.dumps(value, sort_keys=True, indent=2).encode("utf-8") + b"\n"
 
@@ -220,7 +217,7 @@ def test_prepare_cli_writes_an_exact_offline_plan(tmp_path: Path) -> None:
     output = tmp_path / "usefulness-plan.json"
     completed = subprocess.run(
         [
-            str(ROOT / ".venv/bin/python"),
+            sys.executable,
             str(ROOT / "scripts/prepare_ecocorridor_usefulness_program.py"),
             "--source-repository",
             "ash0ts/gi-scenario-studio",
@@ -381,9 +378,7 @@ def test_mismatched_wandb_receipt_cannot_create_trace_integrity(
     github_bytes, wandb_bytes = _historical_receipts(campaign)
     mismatched = json.loads(wandb_bytes)
     mismatched["run_id"] = "another-run"
-    mismatched_bytes = (
-        json.dumps(mismatched, sort_keys=True, indent=2).encode("utf-8") + b"\n"
-    )
+    mismatched_bytes = json.dumps(mismatched, sort_keys=True, indent=2).encode("utf-8") + b"\n"
 
     campaign_path = tmp_path / "campaign.json"
     github_path = tmp_path / "github.json"
@@ -401,9 +396,7 @@ def test_mismatched_wandb_receipt_cannot_create_trace_integrity(
     )
     assert evidence is not None
     assert evidence.evidence_status == "UNVERIFIED_HISTORICAL"
-    assert evidence.verification_failures == (
-        "WANDB_READBACK_RECEIPT_IDENTITY_MISMATCH",
-    )
+    assert evidence.verification_failures == ("WANDB_READBACK_RECEIPT_IDENTITY_MISMATCH",)
 
 
 def test_exact_producer_and_wandb_receipts_enable_bounded_historical_status(
@@ -445,12 +438,8 @@ def test_exact_producer_and_wandb_receipts_enable_bounded_historical_status(
     summary = plan.historical_review_brief
     assert summary.evidence_status == "VERIFIED_HISTORICAL"
     assert summary.trace_integrity_verified is True
-    assert summary.github_actions_provenance_file_sha256 == hashlib.sha256(
-        github_bytes
-    ).hexdigest()
-    assert summary.wandb_readback_receipt_file_sha256 == hashlib.sha256(
-        wandb_bytes
-    ).hexdigest()
+    assert summary.github_actions_provenance_file_sha256 == hashlib.sha256(github_bytes).hexdigest()
+    assert summary.wandb_readback_receipt_file_sha256 == hashlib.sha256(wandb_bytes).hexdigest()
     assert plan.artifact_payloads["historical-github-actions-provenance.json"] == (
         json.loads(github_bytes)
     )
@@ -462,9 +451,9 @@ def test_exact_producer_and_wandb_receipts_enable_bounded_historical_status(
     assert trace_payload["receipts_sha256"] == summary.provider_trace_receipts_sha256
 
     tampered = plan.model_dump(mode="json")
-    tampered["artifact_payloads"]["historical-wandb-readback-receipt.json"][
-        "run_id"
-    ] = "different-run"
+    tampered["artifact_payloads"]["historical-wandb-readback-receipt.json"]["run_id"] = (
+        "different-run"
+    )
     changed_wandb_bytes = (
         json.dumps(
             tampered["artifact_payloads"]["historical-wandb-readback-receipt.json"],
@@ -474,9 +463,7 @@ def test_exact_producer_and_wandb_receipts_enable_bounded_historical_status(
         + b"\n"
     )
     changed_wandb_sha = hashlib.sha256(changed_wandb_bytes).hexdigest()
-    tampered["historical_review_brief"][
-        "wandb_readback_receipt_file_sha256"
-    ] = changed_wandb_sha
+    tampered["historical_review_brief"]["wandb_readback_receipt_file_sha256"] = changed_wandb_sha
     tampered["artifact_payloads"]["historical-review-brief.json"][
         "wandb_readback_receipt_file_sha256"
     ] = changed_wandb_sha
@@ -499,9 +486,9 @@ def test_exact_producer_and_wandb_receipts_enable_bounded_historical_status(
 
 
 def test_protected_workflow_requires_exact_historical_campaign_provenance() -> None:
-    workflow = (
-        ROOT / ".github/workflows/ecocorridor-usefulness-protocol.yml"
-    ).read_text(encoding="utf-8")
+    workflow = (ROOT / ".github/workflows/ecocorridor-usefulness-protocol.yml").read_text(
+        encoding="utf-8"
+    )
     required = (
         "historical_evaluation_run_id:",
         "historical_evaluation_source_commit:",
@@ -530,7 +517,7 @@ def test_protected_prepare_mode_rejects_missing_historical_bytes(tmp_path: Path)
     output = tmp_path / "must-not-exist.json"
     completed = subprocess.run(
         [
-            str(ROOT / ".venv/bin/python"),
+            sys.executable,
             str(ROOT / "scripts/prepare_ecocorridor_usefulness_program.py"),
             "--source-repository",
             "ash0ts/gi-scenario-studio",

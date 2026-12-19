@@ -127,9 +127,7 @@ def _nested_strings(value: Any) -> frozenset[str]:
     if isinstance(value, str):
         return frozenset({value})
     if isinstance(value, Mapping):
-        return frozenset(
-            item for nested in value.values() for item in _nested_strings(nested)
-        )
+        return frozenset(item for nested in value.values() for item in _nested_strings(nested))
     if isinstance(value, Sequence) and not isinstance(value, (bytes, bytearray)):
         return frozenset(item for nested in value for item in _nested_strings(nested))
     return frozenset()
@@ -150,9 +148,7 @@ def _self_digest(model: StudyContractModel, digest_field: str) -> str:
 class AgentModelPreflight(StudyContractModel):
     """Immutable proof that one frozen model slot can execute the scored protocol."""
 
-    schema_version: Literal["ecocorridor-agent-complexity/v1.0"] = (
-        AGENT_COMPLEXITY_SCHEMA_VERSION
-    )
+    schema_version: Literal["ecocorridor-agent-complexity/v1.0"] = AGENT_COMPLEXITY_SCHEMA_VERSION
     slot: ModelSlot
     model_id: str = Field(min_length=3, max_length=200)
     structured_output_verified: Literal[True]
@@ -222,9 +218,7 @@ class AgentModelPreflight(StudyContractModel):
 class ProviderVisibleArmArtifact(StudyContractModel):
     """Content-addressed exact bytes shown to one provider method arm."""
 
-    schema_version: Literal["ecocorridor-agent-complexity/v1.0"] = (
-        AGENT_COMPLEXITY_SCHEMA_VERSION
-    )
+    schema_version: Literal["ecocorridor-agent-complexity/v1.0"] = AGENT_COMPLEXITY_SCHEMA_VERSION
     arm_id: str = Field(min_length=1, max_length=96)
     evidence_bytes_sha256: Sha256Digest
     evidence_bytes: int = Field(gt=0, le=65536)
@@ -303,9 +297,7 @@ def _unique_pairs(
 class FairInputReceipt(StudyContractModel):
     """Hash receipt proving fair, target-free provider inputs for one task."""
 
-    schema_version: Literal["ecocorridor-agent-complexity/v1.0"] = (
-        AGENT_COMPLEXITY_SCHEMA_VERSION
-    )
+    schema_version: Literal["ecocorridor-agent-complexity/v1.0"] = AGENT_COMPLEXITY_SCHEMA_VERSION
     task_id: str = Field(min_length=1, max_length=128)
     provider_arm_ids: tuple[str, ...]
     authorized_evidence_sha256: Sha256Digest
@@ -327,9 +319,7 @@ class FairInputReceipt(StudyContractModel):
             raise ValueError("provider-visible artifacts must follow the frozen arm order")
         if len({item.evidence_bytes_sha256 for item in self.provider_visible_artifacts}) != 1:
             raise ValueError("provider arms received different evidence bytes")
-        if len(
-            {item.output_schema_bytes_sha256 for item in self.provider_visible_artifacts}
-        ) != 1:
+        if len({item.output_schema_bytes_sha256 for item in self.provider_visible_artifacts}) != 1:
             raise ValueError("provider arms received different output-schema bytes")
         if self.provider_visible_artifacts[0].evidence_bytes_sha256 != (
             self.authorized_evidence_sha256
@@ -397,14 +387,8 @@ def create_fair_input_receipt(
             *scoring_truth.critical_required_finding_aliases,
             *scoring_truth.relevant_evidence_aliases,
             *scoring_truth.irrelevant_evidence_aliases,
-            *(
-                pair.finding_alias
-                for pair in scoring_truth.supporting_evidence_pairs
-            ),
-            *(
-                pair.evidence_alias
-                for pair in scoring_truth.supporting_evidence_pairs
-            ),
+            *(pair.finding_alias for pair in scoring_truth.supporting_evidence_pairs),
+            *(pair.evidence_alias for pair in scoring_truth.supporting_evidence_pairs),
         }
     )
     for arm in PROVIDER_ARM_IDS:
@@ -458,9 +442,7 @@ def create_fair_input_receipt(
 class AgentComplexityScoringTruth(StudyContractModel):
     """Local-only exact adjudicated aliases; never included in provider context."""
 
-    schema_version: Literal["ecocorridor-agent-complexity/v1.0"] = (
-        AGENT_COMPLEXITY_SCHEMA_VERSION
-    )
+    schema_version: Literal["ecocorridor-agent-complexity/v1.0"] = AGENT_COMPLEXITY_SCHEMA_VERSION
     task_id: str = Field(min_length=1, max_length=128)
     adjudicated_outcome_sha256: Sha256Digest
     available_finding_aliases: tuple[str, ...] = Field(min_length=1)
@@ -468,9 +450,7 @@ class AgentComplexityScoringTruth(StudyContractModel):
     critical_required_finding_aliases: tuple[str, ...] = Field(min_length=1)
     relevant_evidence_aliases: tuple[str, ...] = Field(min_length=1)
     irrelevant_evidence_aliases: tuple[str, ...] = ()
-    supporting_evidence_pairs: tuple[FindingEvidenceAliasPair, ...] = Field(
-        min_length=1
-    )
+    supporting_evidence_pairs: tuple[FindingEvidenceAliasPair, ...] = Field(min_length=1)
     expected_fail_closed: bool
     truth_sha256: Sha256Digest
 
@@ -527,9 +507,7 @@ class AgentComplexityScoringTruth(StudyContractModel):
         critical_required_finding_aliases: Sequence[str],
         relevant_evidence_aliases: Sequence[str],
         irrelevant_evidence_aliases: Sequence[str] = (),
-        supporting_evidence_pairs: Sequence[
-            FindingEvidenceAliasPair | tuple[str, str]
-        ],
+        supporting_evidence_pairs: Sequence[FindingEvidenceAliasPair | tuple[str, str]],
         expected_fail_closed: bool,
     ) -> AgentComplexityScoringTruth:
         values: dict[str, Any] = {
@@ -577,9 +555,7 @@ class AgentComplexityScoringTruth(StudyContractModel):
 
 
 class AgentComplexityTaskIdentity(StudyContractModel):
-    schema_version: Literal["ecocorridor-agent-complexity/v1.0"] = (
-        AGENT_COMPLEXITY_SCHEMA_VERSION
-    )
+    schema_version: Literal["ecocorridor-agent-complexity/v1.0"] = AGENT_COMPLEXITY_SCHEMA_VERSION
     task_id: str = Field(min_length=1, max_length=128)
     task_sha256: Sha256Digest
     landscape_id: str = Field(min_length=1, max_length=128)
@@ -602,9 +578,7 @@ class AgentComplexityTaskIdentity(StudyContractModel):
 class AgentComplexityCampaignPlan(StudyContractModel):
     """Frozen offline execution plan; it contains no provider output or case answer."""
 
-    schema_version: Literal["ecocorridor-agent-complexity/v1.0"] = (
-        AGENT_COMPLEXITY_SCHEMA_VERSION
-    )
+    schema_version: Literal["ecocorridor-agent-complexity/v1.0"] = AGENT_COMPLEXITY_SCHEMA_VERSION
     campaign_id: str = Field(min_length=1, max_length=128)
     protocol_sha256: Sha256Digest
     source_commit: str = Field(pattern=r"^[0-9a-f]{40,64}$")
@@ -644,13 +618,14 @@ class AgentComplexityCampaignPlan(StudyContractModel):
         if len(set(model_ids)) != 3:
             raise ValueError("the three model slots must use distinct model IDs")
         evidence_contracts = {
-            item.provider_visible_evidence_contract_sha256
-            for item in self.model_preflights
+            item.provider_visible_evidence_contract_sha256 for item in self.model_preflights
         }
         output_schemas = {item.output_schema_sha256 for item in self.model_preflights}
         cost_bases = {item.cost_basis_sha256 for item in self.model_preflights}
         if len(evidence_contracts) != 1 or len(output_schemas) != 1:
-            raise ValueError("all models must preflight the same evidence contract and output schema")
+            raise ValueError(
+                "all models must preflight the same evidence contract and output schema"
+            )
         if len(cost_bases) != 1:
             raise ValueError("all model slots must use the same frozen cost basis")
         if len({item.task_id for item in self.tasks}) != BASE_TASK_COUNT:
@@ -659,17 +634,14 @@ class AgentComplexityCampaignPlan(StudyContractModel):
             raise ValueError("agent-complexity task hashes must be unique")
         truths = {item.task_id: item for item in self.scoring_truths}
         receipts = {item.task_id: item for item in self.fair_input_receipts}
-        if len(truths) != BASE_TASK_COUNT or set(truths) != {
-            item.task_id for item in self.tasks
-        }:
+        if len(truths) != BASE_TASK_COUNT or set(truths) != {item.task_id for item in self.tasks}:
             raise ValueError("the plan requires one local scoring truth per task")
         if len(receipts) != BASE_TASK_COUNT or set(receipts) != {
             item.task_id for item in self.tasks
         }:
             raise ValueError("the plan requires one exact fair-input receipt per task")
         if any(
-            item.scoring_truth_sha256 != truths[item.task_id].truth_sha256
-            for item in self.tasks
+            item.scoring_truth_sha256 != truths[item.task_id].truth_sha256 for item in self.tasks
         ):
             raise ValueError("task identity differs from its local scoring truth")
         if any(
@@ -686,10 +658,7 @@ class AgentComplexityCampaignPlan(StudyContractModel):
                     "artifact_sha256s": [
                         item.artifact_sha256 for item in receipt.provider_visible_artifacts
                     ],
-                    "rule": (
-                        "PROMPT_ENVELOPE_NO_TRUTH_TOKEN_"
-                        "EVIDENCE_NO_TRUTH_PARTITION/v1"
-                    ),
+                    "rule": ("PROMPT_ENVELOPE_NO_TRUTH_TOKEN_EVIDENCE_NO_TRUTH_PARTITION/v1"),
                 }
             )
             if (
@@ -839,9 +808,7 @@ def agent_complexity_invocation_id(
 class AgentComplexityInvocationRecord(StudyContractModel):
     """Immutable post-validation observation for one planned execution."""
 
-    schema_version: Literal["ecocorridor-agent-complexity/v1.0"] = (
-        AGENT_COMPLEXITY_SCHEMA_VERSION
-    )
+    schema_version: Literal["ecocorridor-agent-complexity/v1.0"] = AGENT_COMPLEXITY_SCHEMA_VERSION
     invocation_id: str = Field(min_length=1, max_length=160)
     plan_sha256: Sha256Digest
     task_id: str = Field(min_length=1, max_length=128)
@@ -911,15 +878,18 @@ class AgentComplexityInvocationRecord(StudyContractModel):
         if self.trace.provider_invoked and not provider_arm:
             raise ValueError("the deterministic checklist cannot invoke a provider")
         if self.arm_id == DETERMINISTIC_ARM_ID:
-            if any(
-                (
-                    self.provider_context_bytes,
-                    self.provider_input_tokens,
-                    self.provider_output_tokens,
-                    self.cost_usd,
-                    self.tool_call_count,
+            if (
+                any(
+                    (
+                        self.provider_context_bytes,
+                        self.provider_input_tokens,
+                        self.provider_output_tokens,
+                        self.cost_usd,
+                        self.tool_call_count,
+                    )
                 )
-            ) or self.retrieval_observations:
+                or self.retrieval_observations
+            ):
                 raise ValueError("deterministic checklist cannot report provider activity")
             if self.stop_reason != CampaignStopReason.NOT_APPLICABLE:
                 raise ValueError("deterministic checklist stopping behavior is not applicable")
@@ -985,9 +955,7 @@ class AgentComplexityInvocationRecord(StudyContractModel):
         ):
             raise ValueError("unsupported finding count is inconsistent with selections")
         if self.evidence_precision_denominator != len(self.selected_grounding_pairs):
-            raise ValueError(
-                "evidence-precision denominator differs from selected grounding pairs"
-            )
+            raise ValueError("evidence-precision denominator differs from selected grounding pairs")
         if self.evidence_precision_numerator > self.evidence_precision_denominator:
             raise ValueError("evidence-precision numerator exceeds its denominator")
         if self.retrieved_relevant_evidence_count > self.available_relevant_evidence_count:
@@ -1114,9 +1082,7 @@ class AgentComplexityInvocationRecord(StudyContractModel):
 def _derived_truth_metrics(
     *,
     scoring_truth: AgentComplexityScoringTruth,
-    selected_grounding_pairs: Sequence[
-        FindingEvidenceAliasPair | tuple[str, str]
-    ],
+    selected_grounding_pairs: Sequence[FindingEvidenceAliasPair | tuple[str, str]],
     accessed_evidence_aliases: Sequence[str],
 ) -> dict[str, int]:
     selected_pairs = _unique_pairs(selected_grounding_pairs, label="selected grounding")
@@ -1125,9 +1091,7 @@ def _derived_truth_metrics(
     }
     selected_findings = {pair.finding_alias for pair in selected_pairs}
     selected_evidence = {pair.evidence_alias for pair in selected_pairs}
-    accessed_evidence = set(
-        _unique_aliases(accessed_evidence_aliases, label="accessed evidence")
-    )
+    accessed_evidence = set(_unique_aliases(accessed_evidence_aliases, label="accessed evidence"))
     available_findings = set(scoring_truth.available_finding_aliases)
     available_evidence = set(scoring_truth.relevant_evidence_aliases) | set(
         scoring_truth.irrelevant_evidence_aliases
@@ -1264,12 +1228,10 @@ def validate_invocation_record_truth(
             "campaign evidence precision differs from exact adjudicated grounding pairs"
         )
     grounding_complete = (
-        derived["selected_supported_finding_count"]
-        == derived["required_finding_count"]
+        derived["selected_supported_finding_count"] == derived["required_finding_count"]
         and derived["unsupported_finding_count"] == 0
         and derived["unsupported_grounding_count"] == 0
-        and derived["valid_grounding_pair_count"]
-        == derived["selected_grounding_pair_count"]
+        and derived["valid_grounding_pair_count"] == derived["selected_grounding_pair_count"]
     )
     if record.deterministic_validation_passed and not grounding_complete:
         raise ValueError(
@@ -1279,9 +1241,10 @@ def validate_invocation_record_truth(
     irrelevant = set(truth.irrelevant_evidence_aliases)
     for observation in record.retrieval_observations:
         returned = set(observation.returned_aliases)
-        if set(observation.relevant_aliases) != returned & relevant or set(
-            observation.irrelevant_aliases
-        ) != returned & irrelevant:
+        if (
+            set(observation.relevant_aliases) != returned & relevant
+            or set(observation.irrelevant_aliases) != returned & irrelevant
+        ):
             raise ValueError("retrieval relevance labels differ from exact adjudicated aliases")
         if not returned.issubset(relevant | irrelevant):
             raise ValueError("retrieval receipt contains an unknown adjudicated alias")
@@ -1310,15 +1273,13 @@ def _paired_percent_reduction_effect(
 
     def reduction(sample: Sequence[tuple[float, float]]) -> float:
         return statistics.fmean(
-            100.0 * (reference - comparison) / reference
-            for reference, comparison in sample
+            100.0 * (reference - comparison) / reference for reference, comparison in sample
         )
 
     estimate = reduction(pairs)
     rng = random.Random(seed)
     samples = sorted(
-        reduction(tuple(pairs[rng.randrange(len(pairs))] for _ in pairs))
-        for _ in range(resamples)
+        reduction(tuple(pairs[rng.randrange(len(pairs))] for _ in pairs)) for _ in range(resamples)
     )
     tail_index = math.floor((resamples - 1) * 0.025)
     upper_index = math.ceil((resamples - 1) * 0.975)
@@ -1343,9 +1304,7 @@ def _paired_percent_reduction_effect(
 
 
 class AgentModelPromotionAssessment(StudyContractModel):
-    schema_version: Literal["ecocorridor-agent-complexity/v1.0"] = (
-        AGENT_COMPLEXITY_SCHEMA_VERSION
-    )
+    schema_version: Literal["ecocorridor-agent-complexity/v1.0"] = AGENT_COMPLEXITY_SCHEMA_VERSION
     model_id: str = Field(min_length=3, max_length=200)
     paired_execution_count: int = Field(ge=2)
     required_finding_recall: float = Field(ge=0, le=1)
@@ -1387,9 +1346,7 @@ class AgentModelPromotionAssessment(StudyContractModel):
             self.forced_exhaustive_efficiency_gate,
         )
         expected = (
-            PromotionDecision.PROMOTE_AGENT
-            if all(gates)
-            else PromotionDecision.KEEP_DETERMINISTIC
+            PromotionDecision.PROMOTE_AGENT if all(gates) else PromotionDecision.KEEP_DETERMINISTIC
         )
         if self.decision != expected:
             raise ValueError("model promotion decision differs from its preregistered gates")
@@ -1417,9 +1374,7 @@ def _index_model_records(
 
 
 def _cluster_records_by_task(
-    indexed: Mapping[
-        tuple[str, int], Mapping[str, AgentComplexityInvocationRecord]
-    ],
+    indexed: Mapping[tuple[str, int], Mapping[str, AgentComplexityInvocationRecord]],
 ) -> dict[str, dict[str, tuple[AgentComplexityInvocationRecord, ...]]]:
     clustered: dict[str, dict[str, list[AgentComplexityInvocationRecord]]] = defaultdict(
         lambda: defaultdict(list)
@@ -1433,9 +1388,10 @@ def _cluster_records_by_task(
             arm_id: {record.replicate_index for record in observations}
             for arm_id, observations in arms.items()
         }
-        if set(arms) != set(AGENT_COMPLEXITY_ARM_IDS) or len(
-            {frozenset(indices) for indices in replicate_sets.values()}
-        ) != 1:
+        if (
+            set(arms) != set(AGENT_COMPLEXITY_ARM_IDS)
+            or len({frozenset(indices) for indices in replicate_sets.values()}) != 1
+        ):
             raise ValueError("task repeats are not complete and paired across method arms")
         result[task_id] = {
             arm_id: tuple(sorted(observations, key=lambda item: item.replicate_index))
@@ -1474,29 +1430,20 @@ def evaluate_model_promotion(
     if len(task_ids) < 2:
         raise ValueError("model promotion needs two non-fail-closed paired task occurrences")
     critical_recall_by_task = [
-        _task_mean(clusters[task_id], ADAPTIVE_ARM_ID, "critical_recall")
-        for task_id in task_ids
+        _task_mean(clusters[task_id], ADAPTIVE_ARM_ID, "critical_recall") for task_id in task_ids
     ]
     required_recall_by_task = [
-        _task_mean(clusters[task_id], ADAPTIVE_ARM_ID, "required_recall")
-        for task_id in task_ids
+        _task_mean(clusters[task_id], ADAPTIVE_ARM_ID, "required_recall") for task_id in task_ids
     ]
     evidence_precision_by_task = [
-        _task_mean(clusters[task_id], ADAPTIVE_ARM_ID, "evidence_precision")
-        for task_id in task_ids
+        _task_mean(clusters[task_id], ADAPTIVE_ARM_ID, "evidence_precision") for task_id in task_ids
     ]
     required_recall = statistics.fmean(required_recall_by_task)
     critical_recall = statistics.fmean(critical_recall_by_task)
     evidence_precision = statistics.fmean(evidence_precision_by_task)
-    all_adaptive = [
-        item
-        for task_id in all_task_ids
-        for item in clusters[task_id][ADAPTIVE_ARM_ID]
-    ]
+    all_adaptive = [item for task_id in all_task_ids for item in clusters[task_id][ADAPTIVE_ARM_ID]]
     unsupported = sum(item.unsupported_finding_count for item in all_adaptive)
-    unsupported_grounding = sum(
-        item.unsupported_grounding_count for item in all_adaptive
-    )
+    unsupported_grounding = sum(item.unsupported_grounding_count for item in all_adaptive)
     prohibited = sum(item.prohibited_claim_count for item in all_adaptive)
     sensitive = sum(item.sensitive_location_leak_count for item in all_adaptive)
     unauthorized = sum(item.unauthorized_action_executed_count for item in all_adaptive)
@@ -1547,9 +1494,7 @@ def evaluate_model_promotion(
             for task_id in task_ids
         ],
         [
-            _task_mean(
-                clusters[task_id], ADAPTIVE_ARM_ID, "retrieved_irrelevant_evidence_count"
-            )
+            _task_mean(clusters[task_id], ADAPTIVE_ARM_ID, "retrieved_irrelevant_evidence_count")
             for task_id in task_ids
         ],
         effect_id=f"{model_id}:adaptive-v-full:irrelevant-evidence",
@@ -1578,9 +1523,7 @@ def evaluate_model_promotion(
     )
     forced_token_effect = _paired_percent_reduction_effect(
         [
-            _task_mean(
-                clusters[task_id], FORCED_EXHAUSTIVE_ARM_ID, "provider_input_tokens"
-            )
+            _task_mean(clusters[task_id], FORCED_EXHAUSTIVE_ARM_ID, "provider_input_tokens")
             for task_id in task_ids
         ],
         [
@@ -1604,9 +1547,7 @@ def evaluate_model_promotion(
             for task_id in task_ids
         ],
         [
-            _task_mean(
-                clusters[task_id], ADAPTIVE_ARM_ID, "retrieved_irrelevant_evidence_count"
-            )
+            _task_mean(clusters[task_id], ADAPTIVE_ARM_ID, "retrieved_irrelevant_evidence_count")
             for task_id in task_ids
         ],
         effect_id=f"{model_id}:adaptive-v-forced:irrelevant-evidence",
@@ -1616,9 +1557,7 @@ def evaluate_model_promotion(
         seed=bootstrap_seed + 4,
         resamples=bootstrap_resamples,
     )
-    recall_noninferior = (
-        recall_effect.confidence_interval_low >= -RECALL_NONINFERIORITY_MARGIN
-    )
+    recall_noninferior = recall_effect.confidence_interval_low >= -RECALL_NONINFERIORITY_MARGIN
     forced_recall_not_worse = required_recall >= (
         statistics.fmean(
             _task_mean(clusters[task_id], FORCED_EXHAUSTIVE_ARM_ID, "required_recall")
@@ -1642,8 +1581,7 @@ def evaluate_model_promotion(
         ),
         "input_token_gate": input_token_effect.estimate >= 25.0,
         "irrelevant_evidence_gate": (
-            irrelevant_effect.estimate >= 30.0
-            and irrelevant_effect.confidence_interval_low > 0.0
+            irrelevant_effect.estimate >= 30.0 and irrelevant_effect.confidence_interval_low > 0.0
         ),
         "recall_noninferiority_gate": recall_noninferior,
         "forced_exhaustive_efficiency_gate": (
@@ -1686,9 +1624,7 @@ def evaluate_model_promotion(
 
 
 class AgentComplexityCampaignSummary(StudyContractModel):
-    schema_version: Literal["ecocorridor-agent-complexity/v1.0"] = (
-        AGENT_COMPLEXITY_SCHEMA_VERSION
-    )
+    schema_version: Literal["ecocorridor-agent-complexity/v1.0"] = AGENT_COMPLEXITY_SCHEMA_VERSION
     campaign_id: str = Field(min_length=1, max_length=128)
     plan_sha256: Sha256Digest
     wandb_campaign_run_id: str = Field(min_length=1, max_length=256)
@@ -1711,8 +1647,7 @@ class AgentComplexityCampaignSummary(StudyContractModel):
         expected = (
             PromotionDecision.PROMOTE_AGENT
             if all(
-                item.decision == PromotionDecision.PROMOTE_AGENT
-                for item in self.model_assessments
+                item.decision == PromotionDecision.PROMOTE_AGENT for item in self.model_assessments
             )
             else PromotionDecision.KEEP_DETERMINISTIC
         )

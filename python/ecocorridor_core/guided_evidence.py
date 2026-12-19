@@ -15,7 +15,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, Literal
 
 from .contracts import (
     ComputationalResourceObservation,
@@ -105,6 +105,17 @@ _FIXED_REQUIRED_COVERAGE = {
     "validated_process_tree_exits": 1_596,
     "all_jobs_exact_and_qa_accepted": True,
 }
+
+
+RETAINED_MANIFEST_SHA256 = "abf53dd7fa03956e8d076286e30d1ef3e5b35abf6a06952390b5366fdfef3c1e"
+RETAINED_ARCHIVE_SHA256 = "a0dc6b7633475824d36cd9ab18ee38088208561ba680fed022fc7b6d65ac7168"
+
+
+class RetainedManifest(EngineManifest):
+    """Read-only contract for the digest-pinned pre-migration replay."""
+
+    julia_version: Literal["1.12.6"]
+    circuitscape_version: Literal["5.17.1"]
 
 
 class GuidedEvidenceError(RuntimeError):
@@ -486,6 +497,7 @@ def _validated_engine_environment_record(
     *,
     evidence_index: dict[str, Any],
     bundle_index: dict[str, Any],
+    retained: bool,
 ) -> EngineManifest:
     """Validate the retained environment envelope and its nested typed manifest."""
 
@@ -503,7 +515,8 @@ def _validated_engine_environment_record(
     if not isinstance(record, dict) or set(record) != required:
         raise GuidedEvidenceError("GUIDED_EVIDENCE_ENGINE_MANIFEST_INVALID")
     try:
-        typed = EngineManifest.model_validate(record["engine_manifest"])
+        manifest_type = RetainedManifest if retained else EngineManifest
+        typed = manifest_type.model_validate(record["engine_manifest"])
     except ValueError as exc:
         raise GuidedEvidenceError("GUIDED_EVIDENCE_ENGINE_MANIFEST_INVALID") from exc
     environment_components = record.get("engine_environment_components")
@@ -650,7 +663,12 @@ class GuidedEvidenceResource:
         ):
             raise GuidedEvidenceError("GUIDED_EVIDENCE_BUNDLE_DECLARATION_INVALID")
 
-        bundle_index = cls._verify_archive(archive_file, manifest)
+        bundle_index = cls._verify_archive(
+            archive_file,
+            manifest,
+            retained=manifest_digest == RETAINED_MANIFEST_SHA256
+            and archive_digest == RETAINED_ARCHIVE_SHA256,
+        )
         for key in (
             "fixture_version",
             "model_sha256",
@@ -679,7 +697,9 @@ class GuidedEvidenceResource:
         )
 
     @staticmethod
-    def _verify_archive(archive_path: Path, manifest: dict[str, Any]) -> dict[str, Any]:
+    def _verify_archive(
+        archive_path: Path, manifest: dict[str, Any], *, retained: bool
+    ) -> dict[str, Any]:
         bundle = manifest["evidence_bundle"]
         regular: dict[str, tarfile.TarInfo] = {}
         try:
@@ -861,6 +881,7 @@ class GuidedEvidenceResource:
                     raise GuidedEvidenceError("GUIDED_EVIDENCE_ENGINE_MANIFEST_MISSING")
                 _validated_engine_environment_record(
                     engine_stream.read(),
+                    retained=retained,
                     evidence_index=evidence_index,
                     bundle_index=index,
                 )

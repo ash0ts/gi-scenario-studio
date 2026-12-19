@@ -15,6 +15,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE_SHA = "28d8631986e07fc53872706dd12b7dcdb55359aa"
+# Preserve the original domain baseline. Only these security inputs track the
+# reviewed GI dependency migration on main, which is not an Eco ancestor.
+SECURITY_SHA = "ae1f4db590149d66e08d3308ba93cb2eadc7eef5"
+SECURITY_PATHS = (
+    ".github/workflows/ci.yml",
+    "apps/desktop/src-tauri/Cargo.toml",
+    "apps/desktop/src-tauri/Cargo.lock",
+    "apps/desktop/src-tauri/src/credential.rs",
+)
+DESKTOP_PACKAGE = "apps/desktop/package.json"
 LOCKED_PATHS = (
     ".github/workflows/ci.yml",
     "apps/desktop",
@@ -43,28 +53,25 @@ SECURITY_MIGRATION_REMOVED_REQUIREMENTS = frozenset(
 )
 SECURITY_MIGRATION_REMOVED_LOCK_PACKAGES = frozenset({"presidio-anonymizer"})
 EXPECTED_RELEASE_SECURITY_DEPENDENCIES = ["PyNaCl==1.6.2", "pyinstaller==6.21.0"]
-EXPECTED_WEAVE_TRANSITIVE_CRYPTOGRAPHY = "48.0.1"
+EXPECTED_WEAVE_TRANSITIVE_CRYPTOGRAPHY = "50.0.2"
 EXPECTED_WEAVE_CRYPTOGRAPHY_CHAIN = (
     ("weave", "polyfile-weave"),
     ("polyfile-weave", "pdfminer-six"),
     ("pdfminer-six", "cryptography"),
 )
 REVIEWED_GI_PNPM_OPTIONAL_PEER_ADDITIONS = {
-    "vite@6.4.3": {"@types/node": "22.20.1"},
-    "vitest@3.2.7": {"@types/node": "22.20.1", "jsdom": "26.1.0"},
+    "vitest@4.1.12": {"jsdom": "26.1.0"},
 }
 REVIEWED_GI_PNPM_PEER_CONTEXT_KEYS = {
-    "@vitejs/plugin-react@4.7.0": ("@vitejs/plugin-react@4.7.0(vite@6.4.3(@types/node@22.20.1))"),
-    "@vitest/mocker@3.2.7": "@vitest/mocker@3.2.7(vite@6.4.3(@types/node@22.20.1))",
-    "vite-node@3.2.4": "vite-node@3.2.4(@types/node@22.20.1)",
-    "vite@6.4.3": "vite@6.4.3(@types/node@22.20.1)",
-    "vitest@3.2.7": "vitest@3.2.7(@types/node@22.20.1)(jsdom@26.1.0)",
+    "vitest@4.1.12": (
+        "vitest@4.1.12(@types/node@22.20.1)(jsdom@26.1.0)(vite@6.4.6(@types/node@22.20.1))"
+    ),
 }
-REVIEWED_GI_PNPM_ADDITIVE_ROOTS = ("@types/node@22.20.1", "jsdom@26.1.0")
+REVIEWED_GI_PNPM_ADDITIVE_ROOTS = ("jsdom@26.1.0",)
 # Filled from the exact package/snapshot records reachable from the reviewed
 # optional-peer roots. Updating it requires an explicit shared-platform review.
 REVIEWED_GI_PNPM_ADDITIVE_CLOSURE_SHA256 = (
-    "bae7ebfab9957e9d88052dffb61f62e6c166cd0aa94ae91ed7cbb11927c417a3"
+    "dd54e6e25d270c2542c8c9162728af737cbaac49e1ba011f2608bb9aab7cffb9"
 )
 REVIEWED_PNPM_WORKSPACE = """packages:
   - apps/*
@@ -95,7 +102,8 @@ def git(*arguments: str) -> subprocess.CompletedProcess[str]:
 
 
 def _base_file(path: str) -> str:
-    result = git("show", f"{BASE_SHA}:{path}")
+    revision = SECURITY_SHA if path in {"uv.lock", "pnpm-lock.yaml", DESKTOP_PACKAGE} else BASE_SHA
+    result = git("show", f"{revision}:{path}")
     if result.returncode:
         raise RuntimeError(f"immutable base does not contain {path}")
     return result.stdout
@@ -580,6 +588,16 @@ def dependency_isolation_issues() -> list[str]:
         base_package = json.loads(_base_file("package.json"))
         current_package = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
         current_workspace = (ROOT / "pnpm-workspace.yaml").read_text(encoding="utf-8")
+        # Only project the new dependencies. The sample UI and its commands
+        # belong to GI main and are absent from the frozen Eco branch.
+        desktop = json.loads(_base_file(DESKTOP_PACKAGE))
+        for command in ("build:sample", "test:e2e"):
+            del desktop["scripts"][command]
+        package = ROOT / DESKTOP_PACKAGE
+        if package.is_symlink() or package.read_text(encoding="utf-8") != (
+            json.dumps(desktop, indent=2) + "\n"
+        ):
+            issues.append("GI desktop package drifted from the reviewed security projection")
         base_uv = tomllib.loads(_base_file("uv.lock"))
         current_uv = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
         base_pnpm = _base_file("pnpm-lock.yaml")
@@ -762,15 +780,27 @@ def main() -> int:
         print(f"GI regression lock requires HEAD to descend from {BASE_SHA[:12]}.")
         return 2
 
-    tracked = git("diff", "--name-only", BASE_SHA, "--", *LOCKED_PATHS)
+    if git("merge-base", "--is-ancestor", BASE_SHA, SECURITY_SHA).returncode:
+        print(f"GI regression lock requires the reviewed main history at {SECURITY_SHA[:12]}.")
+        return 2
+    tracked = git(
+        "diff",
+        "--name-only",
+        "--no-renames",
+        BASE_SHA,
+        "--",
+        *LOCKED_PATHS,
+        *(f":(exclude,literal){path}" for path in (*SECURITY_PATHS, DESKTOP_PACKAGE)),
+    )
+    migrated = git("diff", "--name-only", "--no-renames", SECURITY_SHA, "--", *SECURITY_PATHS)
     untracked = git("ls-files", "--others", "--exclude-standard", "--", *LOCKED_PATHS)
-    if tracked.returncode or untracked.returncode:
+    if tracked.returncode or migrated.returncode or untracked.returncode:
         print("GI regression lock could not inspect the repository diff.")
         return 2
     changed = sorted(
         {
             line.strip()
-            for output in (tracked.stdout, untracked.stdout)
+            for output in (tracked.stdout, migrated.stdout, untracked.stdout)
             for line in output.splitlines()
             if line.strip()
         }
@@ -793,7 +823,7 @@ def main() -> int:
         for issue in dependency_issues:
             print(f"  {issue}")
         return 1
-    print(f"GI regression lock passed against {BASE_SHA[:12]}.")
+    print(f"GI regression lock passed against {BASE_SHA[:12]} and {SECURITY_SHA[:12]}.")
     return 0
 
 

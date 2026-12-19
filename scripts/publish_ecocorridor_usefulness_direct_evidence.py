@@ -31,9 +31,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--engine-provenance", required=True, type=Path)
     parser.add_argument("--engine-attestation-bundle", type=Path)
     parser.add_argument("--engine-sha256", required=True)
-    parser.add_argument(
-        "--repository-root", type=Path, default=Path(__file__).resolve().parents[1]
-    )
+    parser.add_argument("--repository-root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--entity")
     parser.add_argument("--project")
     parser.add_argument("--wandb-api-base-url")
@@ -49,9 +47,9 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def _atomic_json(path: Path, value: Mapping[str, Any]) -> None:
-    payload = (
-        json.dumps(value, sort_keys=True, indent=2, ensure_ascii=True) + "\n"
-    ).encode("utf-8")
+    payload = (json.dumps(value, sort_keys=True, indent=2, ensure_ascii=True) + "\n").encode(
+        "utf-8"
+    )
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(f".{path.name}.tmp")
     temporary.write_bytes(payload)
@@ -76,9 +74,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "plan_sha256": plan.plan_sha256,
             "run_id": plan.run_id,
             "job_count": 160,
-            "typed_table_row_counts": {
-                table.name: len(table.rows) for table in plan.tables
-            },
+            "typed_table_row_counts": {table.name: len(table.rows) for table in plan.tables},
             "direct_evidence_complete": True,
             "ecological_outcome_value_count": 0,
             "new_result_media_logged": False,
@@ -116,9 +112,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         publisher=publisher,
     )
     _atomic_json(arguments.output, receipt.model_dump(mode="json"))
-    observed = DirectEvidencePublicationReceipt.model_validate_json(
-        arguments.output.read_bytes()
-    )
+    observed = DirectEvidencePublicationReceipt.model_validate_json(arguments.output.read_bytes())
     if observed != receipt:
         raise RuntimeError("direct-evidence publication receipt failed local readback")
     print(

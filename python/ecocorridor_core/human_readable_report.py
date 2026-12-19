@@ -190,12 +190,8 @@ class HumanReadableSourceSnapshot(ContractModel):
             "historical_artifact_ref": HISTORICAL_ARTIFACT_REF,
             "historical_artifact_url": HISTORICAL_ARTIFACT_URL,
             "historical_campaign_sha256": receipt.historical_campaign_sha256,
-            "historical_artifact_manifest_sha256": (
-                receipt.historical_artifact_manifest_sha256
-            ),
-            "historical_trace_receipts_sha256": (
-                receipt.historical_provider_trace_receipts_sha256
-            ),
+            "historical_artifact_manifest_sha256": (receipt.historical_artifact_manifest_sha256),
+            "historical_trace_receipts_sha256": (receipt.historical_provider_trace_receipts_sha256),
             "ridgeway": RidgewayArticleEvidence.from_verified_projection(ridgeway).model_dump(
                 mode="json"
             ),
@@ -254,9 +250,7 @@ class HumanReadableReportPlan(ContractModel):
 class HumanReadableReportReceipt(ContractModel):
     """Receipt written only after destination and untouched source readback."""
 
-    schema_version: Literal["ecocorridor-human-readable-report-receipt/v2"] = (
-        RECEIPT_SCHEMA_VERSION
-    )
+    schema_version: Literal["ecocorridor-human-readable-report-receipt/v2"] = RECEIPT_SCHEMA_VERSION
     status: Literal["CREATED", "REUSED"]
     plan_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     publication_key: str = Field(pattern=r"^[0-9a-f]{64}$")
@@ -793,14 +787,10 @@ class VerifiedHumanReadableReportPublisher:
 
     def _discover(self, plan: HumanReadableReportPlan) -> Any | None:
         expected_marker = _report_marker(plan)
-        candidates = list(
-            self.api.reports(path=f"{self.entity}/{self.project}", per_page=100)
-        )
+        candidates = list(self.api.reports(path=f"{self.entity}/{self.project}", per_page=100))
         exact: list[Any] = []
         for candidate in candidates:
-            title = str(
-                getattr(candidate, "display_name", getattr(candidate, "title", ""))
-            )
+            title = str(getattr(candidate, "display_name", getattr(candidate, "title", "")))
             marker = parse_report_marker(getattr(candidate, "description", ""))
             if marker == expected_marker:
                 exact.append(candidate)
@@ -829,8 +819,7 @@ class VerifiedHumanReadableReportPublisher:
             str(getattr(report, "entity", "")) != self.entity
             or str(getattr(report, "project", "")) != self.project
             or str(getattr(report, "title", "")) != REPORT_TITLE
-            or parse_report_marker(getattr(report, "description", ""))
-            != _report_marker(plan)
+            or parse_report_marker(getattr(report, "description", "")) != _report_marker(plan)
         ):
             raise RuntimeError("human-readable Report identity or marker differs")
         report_url = _require_web_origin(
@@ -855,8 +844,7 @@ class VerifiedHumanReadableReportPublisher:
         source_report = self.reports.Report.from_url(plan.source.historical_report_url)
         if (
             str(getattr(source_report, "id", "")) != plan.source.historical_report_id
-            or str(getattr(source_report, "title", ""))
-            != plan.source.historical_report_title
+            or str(getattr(source_report, "title", "")) != plan.source.historical_report_title
             or _blocks_sha256(list(source_report.blocks))
             != plan.source.historical_report_blocks_sha256
         ):
@@ -927,8 +915,7 @@ def validate_report_plan_bytes(payload: bytes) -> HumanReadableReportPlan:
 
     plan = HumanReadableReportPlan.model_validate_json(payload)
     canonical = (
-        json.dumps(plan.model_dump(mode="json"), indent=2, sort_keys=True).encode("utf-8")
-        + b"\n"
+        json.dumps(plan.model_dump(mode="json"), indent=2, sort_keys=True).encode("utf-8") + b"\n"
     )
     if payload != canonical:
         raise ValueError("human-readable Report plan bytes are noncanonical")
@@ -937,8 +924,7 @@ def validate_report_plan_bytes(payload: bytes) -> HumanReadableReportPlan:
 
 def canonical_report_plan_bytes(plan: HumanReadableReportPlan) -> bytes:
     return (
-        json.dumps(plan.model_dump(mode="json"), indent=2, sort_keys=True).encode("utf-8")
-        + b"\n"
+        json.dumps(plan.model_dump(mode="json"), indent=2, sort_keys=True).encode("utf-8") + b"\n"
     )
 
 

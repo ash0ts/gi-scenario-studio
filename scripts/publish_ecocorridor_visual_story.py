@@ -582,9 +582,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not _outside_repository(arguments.output, root):
         raise SystemExit("visual-story plan and receipt must be written outside the repository")
 
-    import wandb_workspaces.reports.v2 as reports
-
     import wandb
+    import wandb_workspaces.reports.v2 as reports
 
     frozen: VisualStoryReportPlan | None = None
 

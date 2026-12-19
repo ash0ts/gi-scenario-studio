@@ -394,9 +394,7 @@ class UsefulnessMaterializationManifest(ContractModel):
     files: tuple[MaterializedUsefulnessFile, ...]
     files_sha256: str
     execution_state: Literal["INPUTS_MATERIALIZED"] = "INPUTS_MATERIALIZED"
-    direct_evidence_state: Literal["PENDING_DIRECT_CIRCUITSCAPE"] = (
-        "PENDING_DIRECT_CIRCUITSCAPE"
-    )
+    direct_evidence_state: Literal["PENDING_DIRECT_CIRCUITSCAPE"] = "PENDING_DIRECT_CIRCUITSCAPE"
     result_file_count: Literal[0] = 0
     release_eligible: Literal[False] = False
     release_blocker: str = (
@@ -432,8 +430,7 @@ def _valid_domain(family: LandscapeFamily, row: int, column: int) -> bool:
         return False
     if family == "boundary_sensitive":
         return not (
-            (1 <= row <= 3 and 9 <= column <= 10)
-            or (14 <= row <= 16 and 14 <= column <= 15)
+            (1 <= row <= 3 and 9 <= column <= 10) or (14 <= row <= 16 and 14 <= column <= 15)
         )
     if family == "asymmetric_multicore":
         return not (1 <= row <= 2 and 20 <= column <= 22)
@@ -459,9 +456,7 @@ def _base_resistance(family: LandscapeFamily, row: int, column: int) -> float:
         value = 4.2 + ((row * 7 + column * 11) % 5) * 0.35
         if row in {6, 12} or column in {9, 17}:
             value = 34.0
-        if (2 <= row <= 5 and 12 <= column <= 16) or (
-            9 <= row <= 11 and 3 <= column <= 7
-        ):
+        if (2 <= row <= 5 and 12 <= column <= 16) or (9 <= row <= 11 and 3 <= column <= 7):
             value = 22.0
         return value
     if family == "boundary_sensitive":
@@ -501,9 +496,7 @@ def _resistance_values(
     return tuple(rows)
 
 
-def _paint_core(
-    values: list[list[float | int]], focal_id: int, top: int, left: int
-) -> None:
+def _paint_core(values: list[list[float | int]], focal_id: int, top: int, left: int) -> None:
     for row in range(top, top + 2):
         for column in range(left, left + 2):
             if values[row][column] == NODATA:
@@ -572,23 +565,15 @@ def _raster(
     )
 
 
-def _scenario_pairs(
-    family: LandscapeFamily, focal_kind: str
-) -> tuple[PlannedFocalPair, ...]:
+def _scenario_pairs(family: LandscapeFamily, focal_kind: str) -> tuple[PlannedFocalPair, ...]:
     if focal_kind == "target_a" and family == "asymmetric_multicore":
         return (
             PlannedFocalPair(pair_id=f"{family}_pair_1_2", from_focal_id=1, to_focal_id=2),
             PlannedFocalPair(pair_id=f"{family}_pair_1_3", from_focal_id=1, to_focal_id=3),
             PlannedFocalPair(pair_id=f"{family}_pair_3_4", from_focal_id=3, to_focal_id=4),
         )
-    suffix = {"target_a": "target_a", "target_b": "target_b", "safeguard": "safeguard"}[
-        focal_kind
-    ]
-    return (
-        PlannedFocalPair(
-            pair_id=f"{family}_pair_{suffix}", from_focal_id=1, to_focal_id=2
-        ),
-    )
+    suffix = {"target_a": "target_a", "target_b": "target_b", "safeguard": "safeguard"}[focal_kind]
+    return (PlannedFocalPair(pair_id=f"{family}_pair_{suffix}", from_focal_id=1, to_focal_id=2),)
 
 
 def _scenarios(family: LandscapeFamily) -> tuple[UsefulnessScenario, ...]:
@@ -662,7 +647,9 @@ def _action_sites(
                 factor = 1.24
             elif scenario.safeguard:
                 factor = 0.74
-            replacements[scenario.scenario_id] = round(max(1.0, sum(values) / len(values) * factor), 6)
+            replacements[scenario.scenario_id] = round(
+                max(1.0, sum(values) / len(values) * factor), 6
+            )
         sites.append(
             UsefulnessActionSite(
                 site_id=f"{family}_site_{index}",
@@ -930,7 +917,11 @@ def _apply_portfolio(
     portfolio: UsefulnessPortfolio,
 ) -> InMemoryRaster:
     source = landscape.rasters[scenario.resistance_asset_id]
-    selected = {site.site_id: site for site in landscape.action_sites if site.site_id in portfolio.selected_site_ids}
+    selected = {
+        site.site_id: site
+        for site in landscape.action_sites
+        if site.site_id in portfolio.selected_site_ids
+    }
     values = [list(row) for row in source.values]
     for site_id in portfolio.selected_site_ids:
         site = selected[site_id]
@@ -1033,9 +1024,7 @@ def usefulness_run_plan_rows(
                         prepared_resistance_sha256=_sha_bytes(
                             render_esri_ascii(prepared).encode("utf-8")
                         ),
-                        focal_raster_sha256=_sha_bytes(
-                            render_esri_ascii(focal).encode("utf-8")
-                        ),
+                        focal_raster_sha256=_sha_bytes(render_esri_ascii(focal).encode("utf-8")),
                         review_mask_sha256=_sha_bytes(review_bytes),
                     )
                 )
@@ -1079,9 +1068,7 @@ def usefulness_public_manifest(catalog: UsefulnessCatalog | None = None) -> dict
                 "title": landscape.title,
                 "definition_sha256": landscape_definition_sha256(landscape),
                 "grid_identity_sha256": grid_identity(next(iter(landscape.rasters.values())).grid),
-                "nodata_topology_sha256": _nodata_topology(
-                    next(iter(landscape.rasters.values()))
-                ),
+                "nodata_topology_sha256": _nodata_topology(next(iter(landscape.rasters.values()))),
                 "scenario_ids": [scenario.scenario_id for scenario in landscape.scenarios],
                 "safeguard_scenario_ids": [
                     scenario.scenario_id for scenario in landscape.scenarios if scenario.safeguard
@@ -1095,9 +1082,7 @@ def usefulness_public_manifest(catalog: UsefulnessCatalog | None = None) -> dict
             }
             for landscape in catalog.landscapes
         ],
-        "run_plan_sha256": canonical_sha256(
-            [row.model_dump(mode="json") for row in rows]
-        ),
+        "run_plan_sha256": canonical_sha256([row.model_dump(mode="json") for row in rows]),
         "program_sha256": usefulness_program_sha256(catalog),
         "accepted_result_requirements": [
             "Every portfolio has one successful, QA-accepted direct job per required scenario.",
@@ -1121,9 +1106,7 @@ def _atomic_bytes(path: Path, payload: bytes) -> None:
     temporary.replace(path)
 
 
-def _write_record(
-    root: Path, path: Path, payload: bytes, role: str
-) -> MaterializedUsefulnessFile:
+def _write_record(root: Path, path: Path, payload: bytes, role: str) -> MaterializedUsefulnessFile:
     _atomic_bytes(path, payload)
     return MaterializedUsefulnessFile(
         relative_path=path.relative_to(root).as_posix(),
@@ -1146,9 +1129,7 @@ def materialize_usefulness_landscapes(
     output_directory.mkdir(parents=True, exist_ok=True)
     records: list[MaterializedUsefulnessFile] = []
     rows = usefulness_run_plan_rows(catalog)
-    row_lookup = {
-        (row.family, row.portfolio_id, row.scenario_id): row for row in rows
-    }
+    row_lookup = {(row.family, row.portfolio_id, row.scenario_id): row for row in rows}
     for landscape in catalog.landscapes:
         family_root = output_directory / landscape.family
         review_mask = landscape.rasters[f"{landscape.family}_review_mask"]
@@ -1215,14 +1196,28 @@ def materialize_usefulness_landscapes(
                 run_root = output_directory / Path(row.request_relative_path).parent
                 prepared = _apply_portfolio(landscape, scenario, portfolio)
                 resources = (
-                    ("resistance.asc", render_esri_ascii(prepared).encode("utf-8"), "prepared_resistance"),
+                    (
+                        "resistance.asc",
+                        render_esri_ascii(prepared).encode("utf-8"),
+                        "prepared_resistance",
+                    ),
                     (
                         "focal.asc",
-                        render_esri_ascii(landscape.rasters[scenario.focal_asset_id]).encode("utf-8"),
+                        render_esri_ascii(landscape.rasters[scenario.focal_asset_id]).encode(
+                            "utf-8"
+                        ),
                         "materialized_focal",
                     ),
-                    ("included_pairs.tsv", _pairs_text(scenario).encode("utf-8"), "materialized_pairs"),
-                    ("review-mask.asc", render_esri_ascii(review_mask).encode("utf-8"), "materialized_review_mask"),
+                    (
+                        "included_pairs.tsv",
+                        _pairs_text(scenario).encode("utf-8"),
+                        "materialized_pairs",
+                    ),
+                    (
+                        "review-mask.asc",
+                        render_esri_ascii(review_mask).encode("utf-8"),
+                        "materialized_review_mask",
+                    ),
                 )
                 for filename, payload, role in resources:
                     records.append(
@@ -1233,9 +1228,7 @@ def materialize_usefulness_landscapes(
                             role,
                         )
                     )
-                request_bytes = _canonical_json_bytes(
-                    _request_payload(scenario, row.direct_run_id)
-                )
+                request_bytes = _canonical_json_bytes(_request_payload(scenario, row.direct_run_id))
                 if _sha_bytes(request_bytes) != row.request_sha256:
                     raise ValueError("materialized request differs from its planned identity")
                 records.append(

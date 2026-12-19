@@ -74,6 +74,8 @@ def test_worker_packaging_uses_only_worktree_local_caches_and_defensive_environm
     monkeypatch.setenv("MPLCONFIGDIR", "/global/matplotlib")
     monkeypatch.setenv("XDG_CACHE_HOME", "/global/cache")
     monkeypatch.setattr(builder.subprocess, "run", fake_run)
+    checked = []
+    monkeypatch.setattr(builder, "verify_sobol_data", lambda *args: checked.append(args))
     monkeypatch.setattr(
         builder.sys,
         "argv",
@@ -87,6 +89,10 @@ def test_worker_packaging_uses_only_worktree_local_caches_and_defensive_environm
     )
 
     assert builder.main() == 0
+    ((worker, sobol_data),) = checked
+    assert worker == distribution / "ecocorridor-worker"
+    assert sobol_data.is_file()
+    assert sobol_data.name == "_sobol_direction_numbers.npz"
     environment = captured["env"]
     assert isinstance(environment, dict)
     assert "WANDB_API_KEY" not in environment
@@ -98,6 +104,7 @@ def test_worker_packaging_uses_only_worktree_local_caches_and_defensive_environm
     assert environment["WANDB_ERROR_REPORTING"] == "false"
     command = captured["command"]
     assert isinstance(command, list)
+    assert command[command.index("--add-data") + 1] == f"{sobol_data}:scipy/stats"
     assert not any(
         command[index : index + 2] == ["--collect-all", "sklearn"]
         for index in range(len(command) - 1)
@@ -111,6 +118,31 @@ def test_worker_packaging_uses_only_worktree_local_caches_and_defensive_environm
         assert any(
             command[index : index + 2] == [option, package] for index in range(len(command) - 1)
         )
+
+
+def test_worker_archive_requires_exact_sobol_table(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from PyInstaller.archive import readers
+
+    builder = _load_script("build_ecocorridor_worker.py")
+    source = tmp_path / "directions.npz"
+    source.write_bytes(b"expected")
+    data: dict[str, bytes] = {}
+
+    class Archive:
+        toc = data
+        extract = staticmethod(data.__getitem__)
+
+    monkeypatch.setattr(readers, "CArchiveReader", lambda path: Archive())
+    name = str(Path("scipy/stats/_sobol_direction_numbers.npz"))
+    with pytest.raises(ValueError, match="Sobol direction data"):
+        builder.verify_sobol_data(tmp_path / "worker", source)
+    data[name] = b"wrong"
+    with pytest.raises(ValueError, match="Sobol direction data"):
+        builder.verify_sobol_data(tmp_path / "worker", source)
+    data[name] = source.read_bytes()
+    builder.verify_sobol_data(tmp_path / "worker", source)
 
 
 @pytest.mark.parametrize(
@@ -154,7 +186,7 @@ def test_packaged_engine_smoke_requires_hand_calculated_series_result() -> None:
     result = {
         "status": "SUCCEEDED",
         "engine_name": "Circuitscape",
-        "circuitscape_version": "5.17.1",
+        "circuitscape_version": "6.2.1",
         "pair_metrics": [{"effective_resistance": 4.0}],
     }
 
@@ -281,8 +313,8 @@ def test_packaged_engine_manifest_hashes_final_staged_tree(tmp_path: Path) -> No
         json.dumps(
             {
                 "engine_name": "Circuitscape",
-                "julia_version": "1.12.6",
-                "circuitscape_version": "5.17.1",
+                "julia_version": "1.13.5",
+                "circuitscape_version": "6.2.1",
                 "julia_runtime_sha256": digest,
                 "native_artifacts_sha256": digest,
             }
@@ -426,6 +458,13 @@ def test_professional_runtime_probe_is_offline_credential_free_and_deterministic
     assert inventory["capabilities"] == dict.fromkeys(
         entrypoint.PACKAGED_RUNTIME_CAPABILITIES, True
     )
+    import numpy as np
+    from scipy.stats import qmc
+
+    # Cython can ignore a missing table and still return finite points in range.
+    monkeypatch.setattr(qmc.Sobol, "random_base2", lambda self, m: np.full((2, 2), 0.25))
+    with pytest.raises(RuntimeError, match="two-point balance"):
+        entrypoint.packaged_runtime_inventory()
 
 
 def test_all_ecocorridor_weave_init_paths_disable_unbundled_presidio() -> None:
@@ -658,8 +697,8 @@ def test_staged_dependency_inventory_requires_exact_professional_runtime_set(
         "application_version": "0.1.0",
         "source_commit_sha": "a" * 40,
         "target": "macos-arm64",
-        "julia_version": "1.12.6",
-        "circuitscape_version": "5.17.1",
+        "julia_version": "1.13.5",
+        "circuitscape_version": "6.2.1",
         "connectivity_mode": "raster_pairwise_resistance",
         "python_version": "3.12.11",
         "python_packages": {name: "1.0.0" for name in smoke.STAGED_RUNTIME_PACKAGES},
@@ -911,13 +950,8 @@ def test_engine_manifest_helper_emits_worker_contract(tmp_path: Path) -> None:
     artifacts.mkdir()
     (runtime / "runtime.bin").write_bytes(b"runtime")
     (artifacts / "solver.bin").write_bytes(b"native")
-    (project / "Manifest.toml").write_text(
-        "[[deps.Circuitscape]]\n"
-        'git-tree-sha1 = "d612b7cc82bc4ebc176f5d0a144a484503779c39"\n'
-        'uuid = "2b7a1792-8151-5239-925d-e2b8fdfa3201"\n'
-        'version = "5.17.1"\n',
-        encoding="utf-8",
-    )
+    committed = Path(__file__).resolve().parents[2] / "julia/EcoCorridorEngine/Manifest.toml"
+    (project / "Manifest.toml").write_bytes(committed.read_bytes())
     wrapper = tmp_path / "wrapper.jl"
     parser_path = tmp_path / "parser.py"
     metrics = tmp_path / "metrics.py"
@@ -963,7 +997,7 @@ def test_engine_manifest_helper_emits_worker_contract(tmp_path: Path) -> None:
     manifest = EngineManifest.model_validate_json(output.read_text(encoding="utf-8"))
     assert manifest.manifest_id == "release-test"
     assert manifest.platform == "test-target"
-    assert manifest.circuitscape_version == "5.17.1"
+    assert manifest.circuitscape_version == "6.2.1"
     assert manifest.executable_sha256 == hashlib.sha256(executable.read_bytes()).hexdigest()
 
 
@@ -1252,8 +1286,12 @@ def test_cyclonedx_inventory_covers_all_ecosystems(tmp_path: Path) -> None:
         if property_["name"] == "org.ecocorridor.package.ecosystem"
     }
     assert {"cargo", "generic", "julia", "npm", "pypi"}.issubset(ecosystems)
+    inventory = {
+        item["name"] for item in payload["components"] if item["purl"].startswith("pkg:npm/")
+    }
+    assert {"vite", "vitest", "axe-core", "@playwright/test"} <= inventory
     assert any(
-        component["name"] == "Circuitscape" and component["version"] == "5.17.1"
+        component["name"] == "Circuitscape" and component["version"] == "6.2.1"
         for component in payload["components"]
     )
 

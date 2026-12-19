@@ -1,4 +1,5 @@
-import projection from "../../../benchmarks/ecocorridor/ridgeway/ui_projection.json";
+import { buildRedactedRidgewayDecisionStory } from "@ecocorridor-scenario-studio/evidence";
+import projection from "../../../benchmarks/ecocorridor/ridgeway/ui_projection.json" with { type: "json" };
 
 export interface RidgewayScenario {
   id: string;
@@ -370,10 +371,53 @@ function validateUnavailableFixture(fixture: RidgewayFixture): void {
     || fixture.manifestSha256 !== null
     || fixture.baselinePortfolioId !== null
     || !fixture.releaseBlocker
-    || fixture.portfolios.some((portfolio) => portfolio.id !== null || portfolio.costUsd !== null || portfolio.hypothesisRanks !== null || portfolio.scenarioResults.length !== 0)
+    || fixture.currentRasters.length !== 0
+    || fixture.reviewMask !== null
+    || fixture.portfolios.some((portfolio) =>
+      portfolio.id !== null || portfolio.costUsd !== null || portfolio.hypothesisRanks !== null ||
+      portfolio.ruleStatus !== "unavailable" || portfolio.passCount !== null ||
+      portfolio.worstResistanceChangePct !== null || portfolio.worstScenarioId !== null ||
+      portfolio.roadMaskFlag !== null || portfolio.scenarioResults.length !== 0)
   ) {
     throw new Error("Unavailable Ridgeway evidence must remain fail closed.");
   }
+}
+
+export function isVerified(fixture: RidgewayFixture): boolean {
+  return fixture.releaseReplayEligible && fixture.evidenceState === "VERIFIED_DIRECT_EVIDENCE";
+}
+
+export const ROAD_REVIEW_PERCENT = 15;
+
+// Keep the signed-off projection byte-equivalent for the evidence exporter.
+// Derived values belong to the presentation, never to the pinned receipt.
+export function roadComparison(fixture: RidgewayFixture, result: RidgewayScenarioResult) {
+  const mask = fixture.reviewMask;
+  const baseline = fixture.currentRasters.find((item) => item.runId === result.baselineMapRunId);
+  const candidate = fixture.currentRasters.find((item) => item.runId === result.portfolioMapRunId);
+  if (!mask || !baseline || !candidate || baseline.portfolioId !== fixture.baselinePortfolioId ||
+      baseline.scenarioId !== result.scenarioId || candidate.scenarioId !== result.scenarioId ||
+      candidate.runId !== `map_${candidate.portfolioId}_${result.scenarioId}` ||
+      baseline.nodataTopologySha256 !== candidate.nodataTopologySha256 ||
+      baseline.cells.some((value, i) => (value == null) !== (candidate.cells[i] == null))) {
+    throw new Error("Missing matched current maps.");
+  }
+  let before = 0;
+  let after = 0;
+  for (const [i, reviewed] of mask.cells.entries()) {
+    if (!reviewed) continue;
+    const a = baseline.cells[i];
+    const b = candidate.cells[i];
+    if (a == null || b == null) throw new Error("Missing current in the road mask.");
+    before += a;
+    after += b;
+  }
+  if (before <= 0) throw new Error("Road-mask change needs positive baseline current.");
+  const changePct = 100 * (after - before) / before;
+  if (!Number.isFinite(changePct) || Math.abs(changePct - result.reviewMaskChangePct) > 1e-9) {
+    throw new Error("Inconsistent road-mask change.");
+  }
+  return { baseline, candidate, before, after, changePct };
 }
 
 function validateVerifiedFixture(fixture: RidgewayFixture): void {
@@ -397,7 +441,21 @@ function validateVerifiedFixture(fixture: RidgewayFixture): void {
   ) {
     throw new Error("Verified Ridgeway evidence is incomplete or inconsistent.");
   }
+  const mask = fixture.reviewMask;
+  // Ridgeway's reviewed strip spans columns 8–11 of the original 20 by 12 grid.
+  if (mask.maskId !== "road_review_mask" || mask.width !== 20 || mask.height !== 12 ||
+      mask.cells.some((value, i) => value !== Number(i % mask.width >= 8 && i % mask.width <= 11))) {
+    throw new Error("Expected the 48 reviewed Ridgeway road cells.");
+  }
   const scenarioById = new Map(fixture.scenarios.map((scenario) => [scenario.id, scenario]));
+  if (new Set(fixture.portfolios.map((portfolio) => portfolio.role)).size !== 4) {
+    throw new Error("Ridgeway requires one portfolio per teaching role.");
+  }
+  const safeguards = fixture.scenarios.filter((scenario) => scenario.purpose === "safeguard");
+  if (safeguards.length !== 4 || !RIDGEWAY_HYPOTHESIS_IDS.every((id) =>
+    safeguards.some((scenario) => scenario.id === `scenario_safeguard_guild_${id}`))) {
+    throw new Error("Expected all four Ridgeway safeguard hypotheses.");
+  }
   const portfolioIds = new Set<string>();
   for (const portfolio of fixture.portfolios) {
     if (!portfolio.id || !PORTFOLIO_ID.test(portfolio.id) || portfolio.id === fixture.baselinePortfolioId || portfolioIds.has(portfolio.id)) throw new Error("Verified Ridgeway teaching portfolio identities must be unique and non-baseline.");
@@ -405,6 +463,7 @@ function validateVerifiedFixture(fixture: RidgewayFixture): void {
     if (portfolio.costUsd === null || portfolio.worstResistanceChangePct === null || !portfolio.worstScenarioId || !portfolio.hypothesisRanks || portfolio.scenarioResults.length !== 12) throw new Error(`${portfolio.id} does not retain a complete teaching result.`);
     if (Object.values(portfolio.hypothesisRanks).some((observation) => observation.rank > fixture.study.portfolioCount)) throw new Error(`${portfolio.id} has a hypothesis rank outside the pinned direct-study universe.`);
     const resultScenarioIds = new Set<string>();
+    let roadFlag = false;
     for (const result of portfolio.scenarioResults) {
       const scenario = scenarioById.get(result.scenarioId);
       if (!scenario || resultScenarioIds.has(result.scenarioId)) throw new Error(`${portfolio.id} has an invalid scenario ensemble.`);
@@ -417,6 +476,8 @@ function validateVerifiedFixture(fixture: RidgewayFixture): void {
         || result.portfolioMapRunId !== `map_${portfolio.id}_${result.scenarioId}`
         || result.pairResults.length !== scenario.includedPairs
       ) throw new Error(`${portfolio.id} has incomplete direct scenario evidence.`);
+      const { changePct } = roadComparison(fixture, result);
+      if (changePct > ROAD_REVIEW_PERCENT) roadFlag = true;
       const pairIds = new Set<string>();
       for (const pair of result.pairResults) {
         const recalculated = (pair.portfolioEffectiveResistance - pair.baselineEffectiveResistance) / pair.baselineEffectiveResistance * 100;
@@ -436,6 +497,9 @@ function validateVerifiedFixture(fixture: RidgewayFixture): void {
       const controlling = Math.max(...result.pairResults.map((pair) => pair.baselineRelativeChangePct));
       if (Math.abs(controlling - result.resistanceChangePct) > 1e-9) throw new Error(`${portfolio.id} has an inconsistent scenario reducer.`);
     }
+    if (portfolio.roadMaskFlag !== roadFlag) {
+      throw new Error(`${portfolio.id} has an inconsistent road-review flag.`);
+    }
   }
   const expectedRasterIds = new Set([
     ...fixture.scenarios.map((scenario) => `map_${fixture.baselinePortfolioId}_${scenario.id}`),
@@ -444,10 +508,40 @@ function validateVerifiedFixture(fixture: RidgewayFixture): void {
   const actualRasterIds = new Set(fixture.currentRasters.map((raster) => raster.runId));
   if (actualRasterIds.size !== expectedRasterIds.size || [...expectedRasterIds].some((id) => !actualRasterIds.has(id))) throw new Error("Verified Ridgeway current-raster identities are incomplete.");
   for (const raster of fixture.currentRasters) {
-    if (raster.width !== fixture.reviewMask.width || raster.height !== fixture.reviewMask.height || raster.minimumCurrent < 0 || raster.maximumCurrent < raster.minimumCurrent) throw new Error(`Current raster ${raster.runId} is incompatible with the review mask.`);
+    const cells = raster.cells.filter((value) => value !== null);
+    if (cells.length > 240 || raster.minimumCurrent !== Math.min(...cells) || raster.maximumCurrent !== Math.max(...cells) ||
+        raster.width !== fixture.reviewMask.width || raster.height !== fixture.reviewMask.height || raster.minimumCurrent < 0 || raster.maximumCurrent < raster.minimumCurrent) throw new Error(`Current raster ${raster.runId} is incompatible with the review mask.`);
   }
 }
 
 export function loadPublicRidgewayFixture(): RidgewayFixture {
   return parsePublicRidgewayFixture(projection as unknown);
+}
+
+
+// Use the evidence package's existing identity check before making a
+// verified claim or publishing a subset, as well as on download.
+export async function checkedReplay(value: unknown = projection) {
+  const fixture = parsePublicRidgewayFixture(value);
+  if (isVerified(fixture)) await buildRedactedRidgewayDecisionStory(fixture);
+  return fixture;
+}
+
+export function recordedRidgewayExample(value: unknown) {
+  const fixture = parsePublicRidgewayFixture(value);
+  const portfolio = fixture.portfolios.find((item) => item.role === "carry-forward");
+  if (!isVerified(fixture) || !fixture.reviewMask || portfolio?.id !== "portfolio_d3aa8b1e170ffd76b322") {
+    throw new Error("Recorded Ridgeway example is unavailable.");
+  }
+  const { width, height, cells: mask } = fixture.reviewMask;
+  const cases = RIDGEWAY_HYPOTHESIS_IDS.map((hypothesis) => {
+    const scenarioId = `scenario_safeguard_guild_${hypothesis}`;
+    const scenario = fixture.scenarios.find((item) => item.id === scenarioId && item.purpose === "safeguard");
+    const result = portfolio.scenarioResults.find((item) => item.scenarioId === scenarioId);
+    if (!scenario || !result) throw new Error("Missing safeguard scenario.");
+    const { baseline, candidate, changePct } = roadComparison(fixture, result);
+    return { scenarioId, label: scenario.hypothesis, reviewMaskChangePct: changePct,
+      baseline: baseline.cells, candidate: candidate.cells };
+  });
+  return { synthetic: true, portfolioId: portfolio.id, width, height, mask, thresholdPct: ROAD_REVIEW_PERCENT, cases };
 }

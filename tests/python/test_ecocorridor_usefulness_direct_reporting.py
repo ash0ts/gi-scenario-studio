@@ -68,7 +68,7 @@ def _job(index: int) -> dict[str, object]:
         "qa_status": "ACCEPTED",
         "qa_findings": [],
         "engine_name": "Circuitscape",
-        "engine_version": "5.17.1",
+        "engine_version": "6.2.1",
         "engine_executable_sha256": ENGINE_SHA256,
         "engine_manifest_sha256": ENGINE_MANIFEST_SHA256,
         "model_run_cache_key": token,
@@ -87,8 +87,7 @@ def _job(index: int) -> dict[str, object]:
 
 def _deterministic_archive(path: Path, index: dict[str, object]) -> None:
     payload = (
-        json.dumps(index, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
-        + "\n"
+        json.dumps(index, sort_keys=True, separators=(",", ":"), ensure_ascii=True) + "\n"
     ).encode("utf-8")
     with (
         path.open("wb") as raw,
@@ -223,9 +222,7 @@ def test_prepare_reverifies_exact_package_and_projects_only_qa_resource_rows(
 def test_prepare_requires_exact_authorization_and_matching_pushed_commit(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    manifest, archive, engine_manifest, engine_provenance, calls = _package(
-        tmp_path, monkeypatch
-    )
+    manifest, archive, engine_manifest, engine_provenance, calls = _package(tmp_path, monkeypatch)
     with pytest.raises(PermissionError, match="exact public CC0"):
         prepare_direct_evidence_publication(
             manifest_path=manifest,
@@ -268,9 +265,7 @@ def test_git_source_verifier_requires_clean_exact_remote_head(tmp_path: Path) ->
             "--get",
             "branch.codex/direct-evidence.merge",
         ): "refs/heads/codex/direct-evidence",
-        ("git", "remote", "get-url", "origin"): (
-            "git@github.com:ash0ts/gi-scenario-studio.git"
-        ),
+        ("git", "remote", "get-url", "origin"): ("git@github.com:ash0ts/gi-scenario-studio.git"),
         (
             "git",
             "ls-remote",
@@ -343,12 +338,8 @@ def test_publish_receipt_and_report_section_are_idempotent_and_block_claims(
     plan, _, _ = _plan(tmp_path, monkeypatch)
     publisher = _FakePublisher()
     report_url = "https://wandb.ai/team/project/reports/existing"
-    first = publish_verified_direct_evidence(
-        plan=plan, report_url=report_url, publisher=publisher
-    )
-    second = publish_verified_direct_evidence(
-        plan=plan, report_url=report_url, publisher=publisher
-    )
+    first = publish_verified_direct_evidence(plan=plan, report_url=report_url, publisher=publisher)
+    second = publish_verified_direct_evidence(plan=plan, report_url=report_url, publisher=publisher)
     assert first == second
     assert first.direct_job_count == 160
     assert first.outcome_analysis == first.adjudication == first.usefulness_claims == "BLOCKED"
@@ -387,9 +378,7 @@ class _PublicRun:
         self.state = "finished"
         self.url = f"https://wandb.ai/team/project/runs/{plan.run_id}"
         self.config = plan.run_config
-        self.summary = plan.expected_summary(
-            artifact_ref="team/project/direct-evidence:v0"
-        )
+        self.summary = plan.expected_summary(artifact_ref="team/project/direct-evidence:v0")
 
 
 class _Api:

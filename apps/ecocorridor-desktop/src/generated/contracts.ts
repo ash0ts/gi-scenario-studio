@@ -948,8 +948,8 @@ export type SensitiveDataAuthorization = z.infer<typeof SensitiveDataAuthorizati
 export const EngineManifestSchema = z.object({
   "manifest_id": z.string(),
   "engine_name": z.literal("Circuitscape").optional(),
-  "julia_version": z.literal("1.12.6").optional(),
-  "circuitscape_version": z.literal("5.17.1").optional(),
+  "julia_version": z.literal("1.13.5").optional(),
+  "circuitscape_version": z.literal("6.2.1").optional(),
   "executable_sha256": z.string().min(64).max(64).regex(new RegExp("^[0-9a-f]{64}$")),
   "julia_runtime_sha256": z.string().min(64).max(64).regex(new RegExp("^[0-9a-f]{64}$")),
   "julia_manifest_sha256": z.string().min(64).max(64).regex(new RegExp("^[0-9a-f]{64}$")),

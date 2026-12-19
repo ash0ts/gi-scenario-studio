@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+from importlib.util import find_spec
 from pathlib import Path
 
 import pytest
@@ -8,6 +9,26 @@ import pytest
 PACKAGE_ROOT = Path(__file__).resolve().parents[2] / "python"
 if str(PACKAGE_ROOT) not in sys.path:
     sys.path.insert(0, str(PACKAGE_ROOT))
+
+
+# Check only the top-level package. Import errors inside an installed integration
+# must fail the full EcoCorridor suite rather than look like an absent extra.
+@pytest.fixture
+def requires_agents_sdk() -> None:
+    if find_spec("agents") is None:
+        pytest.skip("Agents SDK integration requires the ecocorridor-agents extra")
+
+
+@pytest.fixture
+def requires_weave() -> None:
+    if find_spec("weave") is None:
+        pytest.skip("Weave integration requires the observability extra")
+
+
+@pytest.fixture
+def requires_wandb_reports() -> None:
+    if find_spec("wandb_workspaces") is None:
+        pytest.skip("W&B Reports integration requires the ecocorridor-report extra")
 
 
 @pytest.fixture

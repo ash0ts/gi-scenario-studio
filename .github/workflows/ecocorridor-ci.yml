@@ -201,8 +201,14 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install checksum-verified Julia 1.12.6
+      - name: Install checksum-verified Julia 1.13.5
         run: bash scripts/install_ci_julia.sh
+
+      - name: Provision and verify patched Julia libraries
+        shell: bash
+        run: >-
+          python3 scripts/provision_ecocorridor_julia.py
+          --output "${RUNNER_TEMP}/ecocorridor-julia"
 
       - name: Instantiate the committed Circuitscape environment
         shell: bash
@@ -235,6 +241,13 @@ jobs:
 
   packaged-scientific-boundary:
     name: Packaged worker to Circuitscape smoke
+    # Keep both quick checks independently visible. Only PRs can omit packaging.
+    needs: [julia-dependency-security, workflow-policy]
+    if: >-
+      ${{ !cancelled() && (github.event_name != 'pull_request' ||
+      (needs.julia-dependency-security.result == 'success' &&
+       needs.workflow-policy.result == 'success' &&
+       needs.workflow-policy.outputs.docs_only != 'true')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -266,8 +279,22 @@ jobs:
           uv run --no-sync python
           scripts/install_ecocorridor_geospatial_runtime.py
 
-      - name: Install checksum-verified Julia 1.12.6
+      # Inspect the frozen archive before compiling the native engine.
+      # Worker execution still follows signing and full bundle verification.
+      - name: Build target-native worker
+        run: >-
+          uv run --no-sync python scripts/build_ecocorridor_worker.py
+          --dist "${RUNNER_TEMP}/worker"
+          --work "${RUNNER_TEMP}/pyinstaller"
+
+      - name: Install checksum-verified Julia 1.13.5
         run: bash scripts/install_ci_julia.sh
+
+      - name: Provision and verify patched Julia libraries
+        shell: bash
+        run: >-
+          python3 scripts/provision_ecocorridor_julia.py
+          --output "${RUNNER_TEMP}/ecocorridor-julia"
 
       - name: Instantiate the committed Circuitscape environment
         shell: bash
@@ -325,12 +352,6 @@ jobs:
             julia --project=julia/EcoCorridorEngine \
             --startup-file=no --history-file=no \
             scripts/build_ecocorridor_engine.jl
-
-      - name: Build target-native worker
-        run: >-
-          uv run --no-sync python scripts/build_ecocorridor_worker.py
-          --dist "${RUNNER_TEMP}/worker"
-          --work "${RUNNER_TEMP}/pyinstaller"
 
       - name: Stage packaged resources
         run: |
@@ -509,13 +530,14 @@ jobs:
           sudo apt-get update
           sudo apt-get install --no-install-recommends --yes \
             libayatana-appindicator3-dev \
+            libdbus-1-dev \
             librsvg2-dev \
             libwebkit2gtk-4.1-dev
 
       - name: Set up Rust
         uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659 # v1
         with:
-          toolchain: 1.88.0
+          toolchain: 1.94.1
           components: rustfmt, clippy
           cache-workspaces: |
             crates/scenario-host -> target
@@ -537,11 +559,28 @@ jobs:
     name: Workflow policy and actionlint
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    outputs:
+      docs_only: ${{ steps.scope.outputs.docs_only }}
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          fetch-depth: 2
           persist-credentials: false
+
+      - name: Check for documentation-only pull requests
+        id: scope
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # Compare the merge tree to the PR base. An unknown diff keeps the build.
+          if [[ "$PR_BASE" =~ ^[0-9a-f]{40}$ ]] && \
+             git diff --quiet --no-renames --ignore-submodules=none \
+               "$PR_BASE" "$GITHUB_SHA" -- . ':(exclude,top,glob)docs/**'; then
+            echo "docs_only=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Run repository workflow policy
         run: python3 scripts/check_workflows.py

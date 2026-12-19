@@ -87,7 +87,26 @@ def test_committed_manifest_resolves_the_exact_circuitscape_entry() -> None:
     root = Path(__file__).resolve().parents[2]
     manifest = root / "julia" / "EcoCorridorEngine" / "Manifest.toml"
 
-    assert parse_circuitscape_manifest_version(manifest) == "5.17.1"
+    assert verify_circuitscape_manifest(manifest) == "6.2.1"
+
+
+@pytest.mark.parametrize(
+    ("original", "replacement", "message"),
+    [
+        ("1.13.5", "1.12.6", "Expected Julia"),
+        ("1.9.8+0", "1.9.7+0", "LibGit2_jll"),
+        ("3.5.1001+0", "3.5.10+0", "OpenSSL_jll"),
+        ("[[deps.LibGit2_jll]]", '[[deps.LibGit2_jll]]\npath = "./unreviewed"', "LibGit2_jll"),
+    ],
+)
+def test_rejects_unpatched_runtime(
+    tmp_path: Path, original: str, replacement: str, message: str
+) -> None:
+    committed = Path(__file__).resolve().parents[2] / "julia/EcoCorridorEngine/Manifest.toml"
+    manifest = tmp_path / "Manifest.toml"
+    manifest.write_text(committed.read_text().replace(original, replacement), encoding="utf-8")
+    with pytest.raises(EngineManifestGateError, match=message):
+        verify_circuitscape_manifest(manifest)
 
 
 def test_julia_manifest_verifier_checks_loaded_circuitscape_version_after_source() -> None:
@@ -108,7 +127,7 @@ def test_julia_manifest_verifier_checks_loaded_circuitscape_version_after_source
     ("manifest_text", "message"),
     [
         (
-            '[[deps.CircuitscapeBackup]]\nuuid = "decoy"\nversion = "5.17.1"\n',
+            '[[deps.CircuitscapeBackup]]\nuuid = "decoy"\nversion = "6.2.1"\n',
             "exactly one",
         ),
         (
@@ -116,7 +135,7 @@ def test_julia_manifest_verifier_checks_loaded_circuitscape_version_after_source
                 "[[deps.Circuitscape]]\n"
                 'uuid = "00000000-0000-0000-0000-000000000000"\n'
                 f'git-tree-sha1 = "{REQUIRED_CIRCUITSCAPE_TREE_SHA1}"\n'
-                'version = "5.17.1"\n'
+                'version = "6.2.1"\n'
             ),
             "unexpected UUID",
         ),
@@ -125,11 +144,11 @@ def test_julia_manifest_verifier_checks_loaded_circuitscape_version_after_source
                 "[[deps.Circuitscape]]\n"
                 'uuid = "2b7a1792-8151-5239-925d-e2b8fdfa3201"\n'
                 f'git-tree-sha1 = "{REQUIRED_CIRCUITSCAPE_TREE_SHA1}"\n'
-                'version = "5.17.1"\n'
+                'version = "6.2.1"\n'
                 "[[deps.Circuitscape]]\n"
                 'uuid = "2b7a1792-8151-5239-925d-e2b8fdfa3201"\n'
                 f'git-tree-sha1 = "{REQUIRED_CIRCUITSCAPE_TREE_SHA1}"\n'
-                'version = "5.17.1"\n'
+                'version = "6.2.1"\n'
             ),
             "exactly one",
         ),
@@ -172,7 +191,7 @@ def test_manifest_parser_rejects_unreviewed_circuitscape_source(
         "[[deps.Circuitscape]]\n"
         'uuid = "2b7a1792-8151-5239-925d-e2b8fdfa3201"\n'
         f"{provenance}"
-        'version = "5.17.1"\n',
+        'version = "6.2.1"\n',
         encoding="utf-8",
     )
 
@@ -186,7 +205,7 @@ def test_engine_manifest_gate_does_not_accept_a_decoy_version_string(tmp_path: P
     (project / "Manifest.toml").write_text(
         "[[deps.Decoy]]\n"
         'uuid = "00000000-0000-0000-0000-000000000000"\n'
-        'version = "5.17.1"\n'
+        'version = "6.2.1"\n'
         "[[deps.Circuitscape]]\n"
         'uuid = "2b7a1792-8151-5239-925d-e2b8fdfa3201"\n'
         f'git-tree-sha1 = "{REQUIRED_CIRCUITSCAPE_TREE_SHA1}"\n'
@@ -265,6 +284,11 @@ def test_effective_configuration_is_byte_and_section_exact(tmp_path: Path) -> No
     canonical = effective_circuitscape_configuration_text(**arguments)
     path.write_text(canonical, encoding="utf-8")
     validate_effective_circuitscape_configuration(path, **arguments)
+
+    assert "compress_grids = False" in canonical
+    assert "max_parallel" not in canonical and "preemptive_memory_release" not in canonical
+    with pytest.raises(EngineProtocolError, match="differs from request"):
+        validate_effective_circuitscape_configuration(path, **arguments, retained_v5=True)
 
     # All requested key/value text remains visible, but the output keys now sit
     # under the wrong section. A section-blind validator would accept this.

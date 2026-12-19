@@ -5,7 +5,7 @@ using JSON3
 using LinearAlgebra
 
 const PROTOCOL_VERSION = "1.0"
-const ENGINE_VERSION = "5.17.1"
+const ENGINE_VERSION = "6.2.1"
 
 function contained_path(root::String, relative::String)::String
     isabspath(relative) && error("absolute protocol path is forbidden")
@@ -118,10 +118,8 @@ function write_ini(request, root::String)::Tuple{String,String}
         println(stream, "[Calculation options]")
         println(stream, "low_memory_mode = False")
         println(stream, "parallelize = False")
-        println(stream, "max_parallel = 1")
         println(stream, "solver = cg+amg")
         println(stream, "print_timings = False")
-        println(stream, "preemptive_memory_release = True")
         println(stream, "print_rusages = False")
         println(stream, "scenario = pairwise")
         println(stream, "[Short circuit regions (aka polygons)]")
@@ -133,7 +131,8 @@ function write_ini(request, root::String)::Tuple{String,String}
         println(stream, "[Output options]")
         println(stream, "set_null_currents_to_nodata = False")
         println(stream, "set_null_voltages_to_nodata = False")
-        println(stream, "compress_grids = True")
+        # The worker validates and hashes plain ESRI ASCII. Version 6 honors gzip.
+        println(stream, "compress_grids = False")
         println(stream, "write_cur_maps = $write_current_value")
         println(stream, "write_cum_cur_map_only = $write_current_value")
         println(stream, "log_transform_maps = False")

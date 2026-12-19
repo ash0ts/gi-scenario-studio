@@ -281,8 +281,28 @@ def _require_private_owned_directory(path: Path) -> None:
         raise ValueError("DATA_PROVIDER_STAGING_PERMISSIONS_INVALID")
 
 
-def _prepare_private_lock_file(lock_path: Path) -> tuple[int, int]:
-    """Create/open the lock identity without following its final component."""
+def _verify_private_lock_file(lock_path: Path, descriptor: int) -> None:
+    metadata = os.fstat(descriptor)
+    if not stat.S_ISREG(metadata.st_mode) or metadata.st_nlink != 1:
+        raise ValueError("DATA_PROVIDER_STAGING_LOCK_INVALID")
+    if hasattr(os, "getuid") and metadata.st_uid != os.getuid():
+        raise ValueError("DATA_PROVIDER_STAGING_LOCK_OWNER_INVALID")
+    if os.name == "posix" and stat.S_IMODE(metadata.st_mode) & 0o077:
+        raise ValueError("DATA_PROVIDER_STAGING_LOCK_PERMISSIONS_INVALID")
+    try:
+        current = lock_path.lstat()
+    except OSError as exc:
+        raise ValueError("DATA_PROVIDER_STAGING_LOCK_INVALID") from exc
+    if (
+        not stat.S_ISREG(current.st_mode)
+        or current.st_nlink != 1
+        or not os.path.samestat(current, metadata)
+    ):
+        raise ValueError("DATA_PROVIDER_STAGING_LOCK_INVALID")
+
+
+def _acquire_private_lock(lock_path: Path, timeout_seconds: float) -> FileLock:
+    """Keep the original inode alive until the acquired path is verified."""
 
     try:
         existing = lock_path.lstat()
@@ -299,24 +319,18 @@ def _prepare_private_lock_file(lock_path: Path) -> tuple[int, int]:
     except OSError as exc:
         raise ValueError("DATA_PROVIDER_STAGING_LOCK_INVALID") from exc
     try:
-        metadata = os.fstat(descriptor)
-        if stat.S_ISLNK(metadata.st_mode) or not stat.S_ISREG(metadata.st_mode):
-            raise ValueError("DATA_PROVIDER_STAGING_LOCK_INVALID")
-        if metadata.st_nlink != 1:
-            raise ValueError("DATA_PROVIDER_STAGING_LOCK_INVALID")
-        if hasattr(os, "getuid") and metadata.st_uid != os.getuid():
-            raise ValueError("DATA_PROVIDER_STAGING_LOCK_OWNER_INVALID")
-        if os.name == "posix" and stat.S_IMODE(metadata.st_mode) & 0o077:
-            raise ValueError("DATA_PROVIDER_STAGING_LOCK_PERMISSIONS_INVALID")
-        current = lock_path.lstat()
-        if (
-            stat.S_ISLNK(current.st_mode)
-            or not stat.S_ISREG(current.st_mode)
-            or current.st_nlink != 1
-            or (current.st_dev, current.st_ino) != (metadata.st_dev, metadata.st_ino)
-        ):
-            raise ValueError("DATA_PROVIDER_STAGING_LOCK_INVALID")
-        return metadata.st_dev, metadata.st_ino
+        _verify_private_lock_file(lock_path, descriptor)
+        lock = FileLock(str(lock_path), thread_local=False)
+        try:
+            lock.acquire(timeout=timeout_seconds)
+        except FileLockTimeout as exc:
+            raise ValueError("DATA_PROVIDER_STAGING_BUSY") from exc
+        try:
+            _verify_private_lock_file(lock_path, descriptor)
+        except BaseException:
+            lock.release()
+            raise
+        return lock
     finally:
         os.close(descriptor)
 
@@ -341,18 +355,7 @@ def acquire_provider_staging(
         raise ValueError("DATA_PROVIDER_STAGING_PATH_INVALID") from exc
     _require_private_owned_directory(staging)
     lock_path = contained_path(resolved_root, ".provider-download.lock")
-    prepared_lock_identity = _prepare_private_lock_file(lock_path)
-    lock = FileLock(str(lock_path), thread_local=False)
-    try:
-        lock.acquire(timeout=timeout_seconds)
-    except FileLockTimeout as exc:
-        raise ValueError("DATA_PROVIDER_STAGING_BUSY") from exc
-    try:
-        if _prepare_private_lock_file(lock_path) != prepared_lock_identity:
-            raise ValueError("DATA_PROVIDER_STAGING_LOCK_INVALID")
-    except BaseException:
-        lock.release()
-        raise
+    lock = _acquire_private_lock(lock_path, timeout_seconds)
     lease = ProviderStagingLease(
         cache_root=resolved_root,
         staging_path=staging,

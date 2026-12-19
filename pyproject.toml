@@ -26,7 +26,7 @@ geo = [
   "geopandas>=1.0",
 ]
 ecocorridor = [
-  "filelock>=3.20,<4",
+  "filelock>=4.7,<5",
   "rasterio==1.4.4; python_version < '3.12'",
   "rasterio==1.5.0; python_version >= '3.12'",
 ]
@@ -77,6 +77,10 @@ packages = [
 
 [tool.hatch.metadata]
 allow-direct-references = true
+
+[tool.uv]
+# Shipping an unaudited source build on platforms without a wheel is forbidden.
+no-build-package = ["cryptography"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests/python"]

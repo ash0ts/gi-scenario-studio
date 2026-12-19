@@ -88,10 +88,8 @@ def _fake_engine(
             "[Calculation options]",
             "low_memory_mode = False",
             "parallelize = False",
-            "max_parallel = 1",
             "solver = cg+amg",
             "print_timings = False",
-            "preemptive_memory_release = True",
             "print_rusages = False",
             "scenario = pairwise",
             "[Short circuit regions (aka polygons)]",
@@ -103,7 +101,7 @@ def _fake_engine(
             "[Output options]",
             "set_null_currents_to_nodata = False",
             "set_null_voltages_to_nodata = False",
-            "compress_grids = True",
+            "compress_grids = False",
             f"write_cur_maps = {{current}}",
             f"write_cum_cur_map_only = {{current}}",
             "log_transform_maps = False",
@@ -166,7 +164,7 @@ def _fake_engine(
             "protocol_version": "1.0",
             "status": "SUCCEEDED",
             "engine_name": "Circuitscape",
-            "circuitscape_version": "5.17.1",
+            "circuitscape_version": "6.2.1",
             "pair_metrics": metrics,
             "matrix_path": matrix_relative,
             "current_map_path": current_relative,
@@ -180,11 +178,7 @@ def _fake_engine(
         )
         """
     )
-    source = (
-        "#!/bin/sh\n"
-        f'exec {shlex.quote(sys.executable)} - "$@" <<\'PY\'\n'
-        f"{python_source}PY\n"
-    )
+    source = f"#!/bin/sh\nexec {shlex.quote(sys.executable)} - \"$@\" <<'PY'\n{python_source}PY\n"
     path.write_text(source, encoding="utf-8")
     path.chmod(0o700)
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -200,9 +194,7 @@ def _fake_engine_manifest(
         manifest_id="test-only-fake-engine",
         executable_sha256=engine_sha256,
         julia_runtime_sha256="1" * 64,
-        julia_manifest_sha256=sha256_file(
-            ROOT / "julia/EcoCorridorEngine/Manifest.toml"
-        ),
+        julia_manifest_sha256=sha256_file(ROOT / "julia/EcoCorridorEngine/Manifest.toml"),
         native_artifacts_sha256="2" * 64,
         wrapper_sha256=wrapper_sha256
         or sha256_file(ROOT / "julia/EcoCorridorEngine/src/EcoCorridorEngine.jl"),
@@ -278,9 +270,7 @@ def test_complete_fake_engine_study_is_qa_gated_but_categorically_unpublishable(
     engine = tmp_path / "fake-circuitscape"
     engine_sha = _fake_engine(engine)
     engine_manifest_path = tmp_path / "engine-manifest.json"
-    typed_engine_manifest = _fake_engine_manifest(
-        engine_manifest_path, engine_sha256=engine_sha
-    )
+    typed_engine_manifest = _fake_engine_manifest(engine_manifest_path, engine_sha256=engine_sha)
     output = tmp_path / "evidence"
     _patch_source(monkeypatch, FAKE_SOURCE)
 
@@ -306,23 +296,22 @@ def test_complete_fake_engine_study_is_qa_gated_but_categorically_unpublishable(
     )
     quantitative_qa = first_completion["job"]["matrix_current_coherence"]
     assert quantitative_qa["matrix_pair_count"] > 0
-    assert 0 < quantitative_qa["current_positive_cell_count"] <= (
-        quantitative_qa["current_valid_cell_count"]
+    assert (
+        0
+        < quantitative_qa["current_positive_cell_count"]
+        <= (quantitative_qa["current_valid_cell_count"])
     )
     assert quantitative_qa["current_sum"] > 0
     assert quantitative_qa["current_max"] > 0
     assert quantitative_qa["source_nodata_cell_count"] > 0
-    assert quantitative_qa["source_nodata_zero_cell_count"] == quantitative_qa[
-        "source_nodata_cell_count"
-    ]
+    assert (
+        quantitative_qa["source_nodata_zero_cell_count"]
+        == quantitative_qa["source_nodata_cell_count"]
+    )
     assert quantitative_qa["current_nodata_cell_count"] == 0
     assert quantitative_qa["nodata_encoding"] == "ZERO_OUTSIDE_RETAINED_SOURCE_MASK"
     assert quantitative_qa["qa_sha256"] == canonical_sha256(
-        {
-            key: value
-            for key, value in quantitative_qa.items()
-            if key != "qa_sha256"
-        }
+        {key: value for key, value in quantitative_qa.items() if key != "qa_sha256"}
     )
 
     second = run_usefulness_direct_study(

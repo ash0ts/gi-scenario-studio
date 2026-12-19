@@ -309,9 +309,9 @@ def test_selective_agent_output_is_completed_locally_before_draft_save() -> None
     assert len(result.selections) == 1
     assert len(draft.items) == len(source.findings)
     assert [item.selection_source for item in draft.items].count("AGENT_SELECTED") == 1
-    assert [item.selection_source for item in draft.items].count(
-        "DETERMINISTIC_COMPLETION"
-    ) == len(source.findings) - 1
+    assert [item.selection_source for item in draft.items].count("DETERMINISTIC_COMPLETION") == len(
+        source.findings
+    ) - 1
     assert {claim for item in draft.items for claim in item.evidence_claim_ids} == set(
         source.evidence_claim_ids
     )

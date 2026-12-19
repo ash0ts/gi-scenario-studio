@@ -20,9 +20,7 @@ def _case(case_id: str) -> EngineConformanceCase:
     payload = {
         "case_id": case_id,
         "authority": (
-            "CIRCUITSCAPE_5_17_1_OFFICIAL_FIXTURE"
-            if official
-            else "HAND_CALCULATED_ANALYTIC"
+            "CIRCUITSCAPE_6_2_1_OFFICIAL_FIXTURE" if official else "HAND_CALCULATED_ANALYTIC"
         ),
         "exact_engine_execution": True,
         "passed": True,
@@ -70,8 +68,8 @@ def _receipt(path: Path) -> EngineBuildProvenanceReceipt:
         "release_version": "0.1.0",
         "target": "macos-arm64",
         "engine_name": "Circuitscape",
-        "engine_version": "5.17.1",
-        "julia_version": "1.12.6",
+        "engine_version": "6.2.1",
+        "julia_version": "1.13.5",
         "engine_executable_sha256": "e" * 64,
         "engine_manifest_sha256": "b" * 64,
         "engine_manifest_file_sha256": "c" * 64,
@@ -83,9 +81,7 @@ def _receipt(path: Path) -> EngineBuildProvenanceReceipt:
             [item.model_dump(mode="json") for item in cases]
         ),
     }
-    receipt = EngineBuildProvenanceReceipt(
-        **payload, receipt_sha256=canonical_sha256(payload)
-    )
+    receipt = EngineBuildProvenanceReceipt(**payload, receipt_sha256=canonical_sha256(payload))
     path.write_text(receipt.model_dump_json(indent=2) + "\n", encoding="utf-8")
     return receipt
 
@@ -109,7 +105,9 @@ def test_exact_receipt_requires_independent_github_attestation(tmp_path: Path) -
 def test_verified_attestation_must_name_exact_receipt_subject(tmp_path: Path) -> None:
     path = tmp_path / "engine-provenance.json"
     receipt = _receipt(path)
-    wrong = json.dumps([{"verificationResult": {"statement": {"subject": [{"digest": {"sha256": "0" * 64}}]}}}])
+    wrong = json.dumps(
+        [{"verificationResult": {"statement": {"subject": [{"digest": {"sha256": "0" * 64}}]}}}]
+    )
     with pytest.raises(EngineProvenanceError, match="does not bind"):
         GithubAttestedEngineProvenanceVerifier(runner=lambda _arguments: wrong).verify(
             receipt_path=path,
@@ -122,9 +120,7 @@ def test_verified_attestation_must_name_exact_receipt_subject(tmp_path: Path) ->
     output = json.dumps(
         [{"verificationResult": {"statement": {"subject": [{"digest": {"sha256": digest}}]}}}]
     )
-    verified = GithubAttestedEngineProvenanceVerifier(
-        runner=lambda arguments: output
-    ).verify(
+    verified = GithubAttestedEngineProvenanceVerifier(runner=lambda arguments: output).verify(
         receipt_path=path,
         attestation_bundle_path=None,
         expected_engine_sha256=receipt.engine_executable_sha256,

@@ -113,7 +113,7 @@ def _packaged_v11_resource(
         "metric_definitions": "a" * 64,
     }
     engine = EngineManifest(
-        manifest_id="ridgeway-circuitscape-5.17.1-julia-1.12.6",
+        manifest_id="ridgeway-circuitscape-6.2.1-julia-1.13.5",
         executable_sha256=environment_components["julia_executable"],
         julia_runtime_sha256=environment_components["julia_runtime_tree"],
         julia_manifest_sha256=environment_components["manifest"],
@@ -363,6 +363,13 @@ def test_committed_verified_archive_opens_as_guided_evidence() -> None:
     assert resource.projection["evidenceState"] == "VERIFIED_DIRECT_EVIDENCE"
     assert resource.manifest["release_replay_eligible"] is True
     assert resource.bundle_index["required_coverage"]["all_jobs_exact_and_qa_accepted"] is True
+
+
+@pytest.mark.parametrize("pin", ["RETAINED_ARCHIVE_SHA256", "RETAINED_MANIFEST_SHA256"])
+def test_old_engine_contract_requires_both_pins(pin: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(guided_evidence, pin, "0" * 64)
+    with pytest.raises(GuidedEvidenceError, match="GUIDED_EVIDENCE_ENGINE_MANIFEST_INVALID"):
+        _committed_resource()
 
 
 def test_historical_archive_cannot_replace_current_verified_evidence() -> None:

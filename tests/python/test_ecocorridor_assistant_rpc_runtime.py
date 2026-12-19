@@ -239,10 +239,8 @@ configuration = [
     '[Calculation options]',
     'low_memory_mode = False',
     'parallelize = False',
-    'max_parallel = 1',
     'solver = cg+amg',
     'print_timings = False',
-    'preemptive_memory_release = True',
     'print_rusages = False',
     'scenario = pairwise',
     '[Short circuit regions (aka polygons)]',
@@ -254,7 +252,7 @@ configuration = [
     '[Output options]',
     'set_null_currents_to_nodata = False',
     'set_null_voltages_to_nodata = False',
-    'compress_grids = True',
+    'compress_grids = False',
     f'write_cur_maps = {current}',
     f'write_cum_cur_map_only = {current}',
     'log_transform_maps = False',
@@ -276,7 +274,7 @@ pathlib.Path(args.result).write_text(json.dumps({
     'protocol_version': '1.0',
     'status': 'SUCCEEDED',
     'engine_name': 'Circuitscape',
-    'circuitscape_version': '5.17.1',
+    'circuitscape_version': '6.2.1',
     'pair_metrics': [
         {
             'pair_id': pair['pair_id'],

@@ -11,8 +11,11 @@ must not be used as a release announcement.
 - The Eco application uses its own desktop identifier, keychain service,
   application-data root, W&B namespace, contracts, worker methods, and release
   resources.
-- GI regression locks are part of the Eco CI design. A green draft-PR run is
-  still required before this branch can be described as CI-verified.
+- The GI regression check compares the domain, UI and fixtures with that
+  original commit. The four migrated CI and native paths and shared dependency
+  records use the reviewed GI security baseline
+  `ae1f4db590149d66e08d3308ba93cb2eadc7eef5`. The GI desktop keeps its
+  original commands. Both Git commits must be available in a full checkout.
 
 ## Evidence already present
 
@@ -34,12 +37,12 @@ Its earlier teaching outcomes are not promoted into the current projection.
 
 ### Current local Ridgeway reference package
 
-The synthetic replay package remains backed by a checksum-intact local direct
-study rather than an `ENGINE_RUN_REQUIRED` placeholder. It was produced for the
-prior reviewed source snapshot; the current source-identity gate now reports
-`contracts` drift after this branch's decision-rule and synchronization-contract
-changes. A clean same-commit protected rerun and repack are therefore required
-before the package can be release evidence for this revision:
+The verifier recomputes the original projection from the exact archived
+Circuitscape 5.17.1 inputs. It validates the retained source and configuration
+bytes as data and never executes the archived code. The application uses
+Circuitscape 6.2.1 for new runs. A fresh study, protected rerun and comparison
+are required before this revision can supply release evidence. The retained
+study includes the following jobs.
 
 - 128 fixed portfolios × 12 scenarios = 1,536 accepted direct matrix jobs;
 - baseline plus four evidence-selected teaching portfolios × 12 scenarios =
@@ -310,7 +313,7 @@ current direct evidence.
   builder is pinned to the exact reviewed projection and direct-evidence
   manifest bytes.
 - Circuitscape startup and packaging now require the exact package UUID,
-  version `5.17.1`, and source-tree hash recorded in the committed Julia
+  version `6.2.1`, and source-tree hash recorded in the committed Julia
   manifest, reject path/repository-tracked substitutions, and verify the loaded
   runtime package only after the manifest provenance checks pass.
 - The GI regression boundary now verifies the complete pnpm dependency closure
@@ -357,47 +360,19 @@ startup state before release.
 
 ## Release blockers that remain
 
-1. **Julia runtime dependency vulnerabilities.** Target-only scans with the
-   exact CI scanner (Trivy 0.70.0) and an independent local Trivy 0.72.0,
-   using vulnerability data updated 2026-07-28, each found the same 49 records
-   in the committed `julia/EcoCorridorEngine/Manifest.toml`: 2 critical,
-   18 high, 22 medium, and 7 low. An end-to-end run of the exact CI scanner
-   against a newly downloaded database updated 2026-08-03 found 57 records:
-   2 critical, 24 high, 24 medium, and 7 low. PR #13 then refreshed the database
-   at 2026-08-04T01:17:42Z and found 73 records: 3 critical, 32 high, 29 medium,
-   and 9 low. The current critical records affect `LibSSH2_jll 1.11.3+1`
-   (`CVE-2026-55200`) and `OpenSSL_jll 3.5.4+0` (`CVE-2026-31789` and
-   `CVE-2026-34182`). A genuine
-   Julia 1.12.6 `Pkg.update()` against the available General registry, performed
-   only on a temporary copy, changed no packages; several affected JLL updates
-   are constrained by the current Julia/GDAL dependency graph. The committed
-   Project or Manifest was not hand-edited. PR CI now scans only this Julia
-   environment with an immutable Trivy Action commit and exact scanner version,
-   refreshes the vulnerability database without cache, retains scanner/database
-   metadata, rejects database data older than 48 hours, and fails on every
-   severity or invalid report. The protected release prerequisites repeat the
-   same fresh-database scan so post-merge disclosures cannot bypass the gate.
-   Because live vulnerability intelligence can add or revise records, 49, 57,
-   and 73 are dated observations rather than hard-coded expected CI counts.
-   Release requires an upstream-compatible dependency/runtime resolution
-   followed by complete engine, fixture, package, and evidence regeneration;
-   no waiver is present.
-2. **Python release-signing security migration verification.** Source signing
-   and verification now use pinned PyNaCl 1.6.2, while preserving the native
-   Rust boundary's raw 32-byte public key and raw 64-byte detached-signature
-   formats. The Presidio anonymizer and default NLP model are not bundled, so
-   EcoCorridor disables Weave's optional Presidio mode and uses the bounded
-   deterministic offline redaction boundary described above. Required Weave still
-   resolves `polyfile-weave → pdfminer-six → cryptography 48.0.1`, however, so
-   this change does not claim that the vulnerable transitive package vanished.
-   Forcing `cryptography 50` does not satisfy the audited macOS x86_64 wheel
-   target, and removing Weave would weaken the traced-assistant contract. The
-   unwaived dependency scan therefore remains a release blocker. The release
-   script accepts only a canonical raw 32-byte Ed25519 seed encoded as 64
-   lowercase hexadecimal characters plus one line feed. Complete same-commit
-   dependency scanning, release-signing tests, target packaging, and
-   installed-application verification remain required; this source change is
-   not itself protected release evidence.
+1. **Packaged runtime verification.** The earlier Julia 1.12.6 lock had
+   242 findings on PR #34 at `6aaba21`. Circuitscape 6.2.1 removes the
+   unneeded GDAL chain from the ASCII solver. Julia 1.13.5 requires the
+   [two binary backports](../../julia/EcoCorridorEngine/MANIFEST_REQUIRED.md).
+   Trivy 0.70.0 inspected all 115 packages with zero findings locally on
+   19 December 2026. Every release must repeat the scan with fresh data,
+   verify the actual libraries and test the packaged worker and engine.
+2. **Target-specific Python packaging.** Release signatures still use
+   PyNaCl 1.6.2 with raw 32-byte public keys and 64-byte signatures.
+   Weave now resolves `cryptography 50.0.2` transitively. The protected
+   Intel Mac target needs a reviewed binary distribution. The lock forbids
+   an automatic source build for that dependency. Keep the target in the
+   matrix and require installed application checks on every target.
 3. **Protected Ridgeway producer execution.** The source now includes a manual,
    environment-protected full-study workflow that requires green same-commit
    Eco CI, starts from an empty evidence directory, executes all 1,596 direct
@@ -441,11 +416,5 @@ startup state before release.
    must complete the declared uncoached protocol, with at least five passing
    every comprehension task.
 
-The pushed draft PR still needs every actionable executable failure repaired.
-Its latest GitHub Actions checks have not started jobs because the repository
-account is blocked by a billing or Actions spending-limit condition. That
-infrastructure failure is not code execution and is not green CI. After the
-account condition is resolved, the unwaived upstream dependency findings above
-are still expected to block the full release. None of
-the blockers above may be replaced with fixtures, self-attestation, a
-manual checkbox, or undocumented provider behavior.
+Each release requires evidence from the exact source commit. A passing
+source check cannot replace a protected run or signed installer test.

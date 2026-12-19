@@ -5,10 +5,17 @@ use std::path::{Component, Path};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use keyring::Entry;
+#[cfg(target_os = "macos")]
+use apple_native_keyring_store::keychain::Store;
+#[cfg(all(
+    unix,
+    not(any(target_os = "macos", target_os = "ios", target_os = "android"))
+))]
+use dbus_secret_service_keyring_store::Store;
+use keyring_core::{CredentialStore, Entry};
 use scenario_host::{
     verify_release_manifest, AppProfile, ReleaseManifestVerification, SecretMaterial,
     VerifiedResource, WorkerCommand, WorkerResources,
@@ -18,6 +25,8 @@ use serde_json::{json, Value};
 use tauri::path::BaseDirectory;
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::oneshot;
+#[cfg(target_os = "windows")]
+use windows_native_keyring_store::Store;
 use zeroize::Zeroize;
 
 const RESPONSE_TIMEOUT_MS: u64 = 120_000;
@@ -854,7 +863,7 @@ impl WorkerManager {
                 value.zeroize();
                 Ok(true)
             }
-            Err(keyring::Error::NoEntry) => Ok(false),
+            Err(keyring_core::Error::NoEntry) => Ok(false),
             Err(_) => Err(HostError::new(
                 "KEYCHAIN_READ_FAILED",
                 "The operating-system keychain could not be read.",
@@ -870,7 +879,7 @@ impl WorkerManager {
     ) -> Result<(), HostError> {
         validate_credential_id(credential_id)?;
         match credential_entry(&self.profile, credential_id, kind)?.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+            Ok(()) | Err(keyring_core::Error::NoEntry) => Ok(()),
             Err(_) => Err(HostError::new(
                 "KEYCHAIN_DELETE_FAILED",
                 "The credential could not be removed from the operating-system keychain.",
@@ -1300,7 +1309,7 @@ fn probe_isolated_keychain_roundtrip(
     profile: &AppProfile,
 ) -> Result<InstalledKeychainReceipt, HostError> {
     let account = format!("installed-health-self-test:{}", uuid::Uuid::new_v4());
-    let entry = Entry::new(&profile.keychain_service, &account).map_err(|_| {
+    let entry = keychain_entry(profile, &account).map_err(|_| {
         HostError::new(
             "KEYCHAIN_UNAVAILABLE",
             "The operating-system keychain is unavailable during installed-host verification.",
@@ -1308,7 +1317,7 @@ fn probe_isolated_keychain_roundtrip(
         )
     })?;
     match entry.get_password() {
-        Err(keyring::Error::NoEntry) => {}
+        Err(keyring_core::Error::NoEntry) => {}
         Ok(mut unexpected) => {
             unexpected.zeroize();
             return Err(installed_keychain_error());
@@ -1353,7 +1362,7 @@ fn execute_keychain_roundtrip(
         .delete_credential()
         .map_err(|_| installed_keychain_error())?;
     match entry.get_password() {
-        Err(keyring::Error::NoEntry) => {}
+        Err(keyring_core::Error::NoEntry) => {}
         Ok(mut unexpected) => {
             unexpected.zeroize();
             return Err(installed_keychain_error());
@@ -1384,13 +1393,20 @@ fn installed_keychain_error() -> HostError {
     )
 }
 
+// Keep the service and account format used by the original keyring adapter.
+// Both the installed self-test and provider credentials must use the same OS store.
+fn keychain_entry(profile: &AppProfile, account: &str) -> keyring_core::Result<Entry> {
+    let store: Arc<CredentialStore> = Store::new()?;
+    Entry::new_in_store(&store, &profile.keychain_service, account)
+}
+
 fn credential_entry(
     profile: &AppProfile,
     credential_id: &str,
     kind: CredentialKind,
 ) -> Result<Entry, HostError> {
     let account = format!("{}:{credential_id}", kind.account_prefix());
-    Entry::new(&profile.keychain_service, &account).map_err(|_| {
+    keychain_entry(profile, &account).map_err(|_| {
         HostError::new(
             "KEYCHAIN_UNAVAILABLE",
             "The operating-system keychain is unavailable.",
