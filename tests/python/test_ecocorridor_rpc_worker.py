@@ -2177,7 +2177,7 @@ def test_provider_asset_rechecks_concurrently_lowered_input_limit(
 
 
 def test_concurrent_changed_bytes_for_one_provider_asset_id_are_rejected_atomically(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _, project, fixture = _create_asset_ingest_planning_project(
         tmp_path, project_name="provider-concurrent-id-project"
@@ -2186,18 +2186,24 @@ def test_concurrent_changed_bytes_for_one_provider_asset_id_are_rejected_atomica
     second_bytes = b"provider-content-two"
     assert len(first_bytes) == len(second_bytes)
     _set_provider_input_limit(project, len(first_bytes) * 2)
-    start_barrier = threading.Barrier(2)
-    dispatchers = [
-        RPCDispatcher(data_root=tmp_path, download_opener=_ProviderDownloadOpener(first_bytes)),
-        RPCDispatcher(data_root=tmp_path, download_opener=_ProviderDownloadOpener(second_bytes)),
-    ]
+    openers = [_ProviderDownloadOpener(first_bytes), _ProviderDownloadOpener(second_bytes)]
+    dispatchers = [RPCDispatcher(data_root=tmp_path, download_opener=opener) for opener in openers]
+    # Both requests must miss the cache before either publishes. A later request
+    # would correctly reuse the retained bytes without contacting its provider.
+    both_missed = threading.Barrier(2)
+    acquire = rpc_worker.acquire_provider_staging
+
+    def acquire_after_both_miss(*, cache_root: Path) -> provider_module.ProviderStagingLease:
+        both_missed.wait(10)
+        return acquire(cache_root=cache_root)
+
+    monkeypatch.setattr(rpc_worker, "acquire_provider_staging", acquire_after_both_miss)
     params = _provider_download_params(project, fixture, asset_id="provider-one-identity")
     params["expected_bytes"] = len(first_bytes)
     successes: list[dict[str, Any]] = []
     failures: list[RPCFault] = []
 
     def download(dispatcher: RPCDispatcher) -> None:
-        start_barrier.wait(10)
         try:
             successes.append(dispatcher.dispatch("connectivity.asset.download", params)["data"])
         except RPCFault as exc:
@@ -2210,6 +2216,7 @@ def test_concurrent_changed_bytes_for_one_provider_asset_id_are_rejected_atomica
         thread.join(15)
 
     assert all(not thread.is_alive() for thread in threads)
+    assert [opener.open_count for opener in openers] == [1, 1]
     assert len(successes) == 1
     assert len(failures) == 1
     assert failures[0].error.code == "ASSET_ID_IMMUTABLE_CONFLICT"

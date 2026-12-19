@@ -94,6 +94,24 @@ def test_provider_staging_lease_serializes_concurrent_owners(tmp_path: Path) -> 
     assert second_acquired.is_set()
 
 
+def test_staging_timeout_leaves_the_active_download_alone(tmp_path: Path) -> None:
+    active = acquire_provider_staging(cache_root=tmp_path)
+    staged = active.staging_path / ".active-file.123456.download"
+    try:
+        staged.write_bytes(b"in progress")
+        with pytest.raises(ValueError, match="DATA_PROVIDER_STAGING_BUSY"):
+            acquire_provider_staging(cache_root=tmp_path, timeout_seconds=0)
+        assert staged.read_bytes() == b"in progress"
+    finally:
+        active.release()
+
+    recovered = acquire_provider_staging(cache_root=tmp_path, timeout_seconds=0)
+    try:
+        assert not staged.exists()
+    finally:
+        recovered.release()
+
+
 def test_provider_staging_recovers_a_crashed_process_without_touching_cas(
     tmp_path: Path,
 ) -> None:
@@ -178,11 +196,13 @@ def test_provider_staging_rejects_hardlinked_lock_without_mutating_target(tmp_pa
     assert outside.read_bytes() == b"must-not-be-truncated"
 
 
+@pytest.mark.parametrize("replace", [True, False], ids=["replaced", "deleted"])
 def test_provider_staging_rejects_lock_path_identity_change(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, replace: bool
 ) -> None:
     cache = tmp_path / "cache"
     cache.mkdir()
+    released = False
 
     class _ReplacingLock:
         def __init__(self, path: str, *, thread_local: bool) -> None:
@@ -192,16 +212,21 @@ def test_provider_staging_rejects_lock_path_identity_change(
         def acquire(self, *, timeout: float) -> None:
             del timeout
             self.path.unlink()
-            self.path.write_bytes(b"")
-            self.path.chmod(0o600)
+            if replace:
+                self.path.write_bytes(b"")
+                self.path.chmod(0o600)
 
         def release(self) -> None:
-            return None
+            nonlocal released
+            released = True
 
     monkeypatch.setattr("ecocorridor_core.providers.FileLock", _ReplacingLock)
 
     with pytest.raises(ValueError, match="STAGING_LOCK_INVALID"):
         acquire_provider_staging(cache_root=cache, timeout_seconds=0)
+
+    assert released
+    assert (cache / ".provider-download.lock").exists() is replace
 
 
 @pytest.mark.skipif(os.name != "posix", reason="POSIX permission bits are required")
