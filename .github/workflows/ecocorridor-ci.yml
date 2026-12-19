@@ -279,6 +279,14 @@ jobs:
           uv run --no-sync python
           scripts/install_ecocorridor_geospatial_runtime.py
 
+      # Inspect the frozen archive before compiling the native engine.
+      # Worker execution still follows signing and full bundle verification.
+      - name: Build target-native worker
+        run: >-
+          uv run --no-sync python scripts/build_ecocorridor_worker.py
+          --dist "${RUNNER_TEMP}/worker"
+          --work "${RUNNER_TEMP}/pyinstaller"
+
       - name: Install checksum-verified Julia 1.13.5
         run: bash scripts/install_ci_julia.sh
 
@@ -344,12 +352,6 @@ jobs:
             julia --project=julia/EcoCorridorEngine \
             --startup-file=no --history-file=no \
             scripts/build_ecocorridor_engine.jl
-
-      - name: Build target-native worker
-        run: >-
-          uv run --no-sync python scripts/build_ecocorridor_worker.py
-          --dist "${RUNNER_TEMP}/worker"
-          --work "${RUNNER_TEMP}/pyinstaller"
 
       - name: Stage packaged resources
         run: |

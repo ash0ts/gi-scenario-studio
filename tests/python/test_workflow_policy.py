@@ -817,6 +817,11 @@ def test_packaged_boundary_preserves_verifiable_success_evidence_without_masking
     root = Path(__file__).resolve().parents[2]
     workflow = (root / ".github/workflows/ecocorridor-ci.yml").read_text(encoding="utf-8")
     job = workflow.split("  packaged-scientific-boundary:", 1)[1].split("\n  eco-frontend:", 1)[0]
+    assert (
+        job.index("scripts/install_ecocorridor_geospatial_runtime.py")
+        < job.index("scripts/build_ecocorridor_worker.py")
+        < job.index("scripts/build_ecocorridor_engine.jl")
+    )
     smoke = job.split("- name: Execute staged scientific boundary offline", 1)[1].split(
         "- name: Preserve packaged-boundary evidence", 1
     )[0]

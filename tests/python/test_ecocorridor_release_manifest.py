@@ -74,6 +74,8 @@ def test_worker_packaging_uses_only_worktree_local_caches_and_defensive_environm
     monkeypatch.setenv("MPLCONFIGDIR", "/global/matplotlib")
     monkeypatch.setenv("XDG_CACHE_HOME", "/global/cache")
     monkeypatch.setattr(builder.subprocess, "run", fake_run)
+    checked = []
+    monkeypatch.setattr(builder, "verify_sobol_data", lambda *args: checked.append(args))
     monkeypatch.setattr(
         builder.sys,
         "argv",
@@ -87,6 +89,10 @@ def test_worker_packaging_uses_only_worktree_local_caches_and_defensive_environm
     )
 
     assert builder.main() == 0
+    ((worker, sobol_data),) = checked
+    assert worker == distribution / "ecocorridor-worker"
+    assert sobol_data.is_file()
+    assert sobol_data.name == "_sobol_direction_numbers.npz"
     environment = captured["env"]
     assert isinstance(environment, dict)
     assert "WANDB_API_KEY" not in environment
@@ -98,6 +104,7 @@ def test_worker_packaging_uses_only_worktree_local_caches_and_defensive_environm
     assert environment["WANDB_ERROR_REPORTING"] == "false"
     command = captured["command"]
     assert isinstance(command, list)
+    assert command[command.index("--add-data") + 1] == f"{sobol_data}:scipy/stats"
     assert not any(
         command[index : index + 2] == ["--collect-all", "sklearn"]
         for index in range(len(command) - 1)
@@ -111,6 +118,31 @@ def test_worker_packaging_uses_only_worktree_local_caches_and_defensive_environm
         assert any(
             command[index : index + 2] == [option, package] for index in range(len(command) - 1)
         )
+
+
+def test_worker_archive_requires_exact_sobol_table(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from PyInstaller.archive import readers
+
+    builder = _load_script("build_ecocorridor_worker.py")
+    source = tmp_path / "directions.npz"
+    source.write_bytes(b"expected")
+    data: dict[str, bytes] = {}
+
+    class Archive:
+        toc = data
+        extract = staticmethod(data.__getitem__)
+
+    monkeypatch.setattr(readers, "CArchiveReader", lambda path: Archive())
+    name = str(Path("scipy/stats/_sobol_direction_numbers.npz"))
+    with pytest.raises(ValueError, match="Sobol direction data"):
+        builder.verify_sobol_data(tmp_path / "worker", source)
+    data[name] = b"wrong"
+    with pytest.raises(ValueError, match="Sobol direction data"):
+        builder.verify_sobol_data(tmp_path / "worker", source)
+    data[name] = source.read_bytes()
+    builder.verify_sobol_data(tmp_path / "worker", source)
 
 
 @pytest.mark.parametrize(
@@ -426,6 +458,13 @@ def test_professional_runtime_probe_is_offline_credential_free_and_deterministic
     assert inventory["capabilities"] == dict.fromkeys(
         entrypoint.PACKAGED_RUNTIME_CAPABILITIES, True
     )
+    import numpy as np
+    from scipy.stats import qmc
+
+    # Cython can ignore a missing table and still return finite points in range.
+    monkeypatch.setattr(qmc.Sobol, "random_base2", lambda self, m: np.full((2, 2), 0.25))
+    with pytest.raises(RuntimeError, match="two-point balance"):
+        entrypoint.packaged_runtime_inventory()
 
 
 def test_all_ecocorridor_weave_init_paths_disable_unbundled_presidio() -> None:

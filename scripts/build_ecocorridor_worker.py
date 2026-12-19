@@ -7,9 +7,11 @@ import argparse
 import os
 import subprocess
 import sys
+from importlib.metadata import distribution
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+SOBOL_DATA = Path("scipy/stats/_sobol_direction_numbers.npz")
 PROFESSIONAL_RUNTIME_COLLECTIONS = (
     ("--collect-all", "agents"),
     ("--collect-all", "wandb"),
@@ -30,6 +32,17 @@ def validate_professional_runtime_collection(command: list[str]) -> None:
         raise ValueError(f"Packaged professional runtime collection is incomplete: {rendered}")
     if ("--collect-all", "sklearn") in pairs:
         raise ValueError("Collect only the required scikit-learn modules, not all of sklearn.")
+
+
+def verify_sobol_data(worker: Path, source: Path) -> None:
+    """Inspect the archive without executing an unsigned worker."""
+
+    from PyInstaller.archive.readers import CArchiveReader
+
+    archive = CArchiveReader(str(worker))
+    entry = str(SOBOL_DATA)
+    if entry not in archive.toc or archive.extract(entry) != source.read_bytes():
+        raise ValueError("The packaged worker is missing the locked SciPy Sobol direction data.")
 
 
 def main() -> int:
@@ -74,6 +87,8 @@ def main() -> int:
             "WANDB_SHOW_RUN": "false",
         }
     )
+    # scipy.stats loads this table from Cython. A hidden import only collects code.
+    sobol_data = Path(distribution("scipy").locate_file(SOBOL_DATA))
     command = [
         sys.executable,
         "-m",
@@ -99,6 +114,8 @@ def main() -> int:
         "pydantic",
         "--hidden-import",
         "scipy.stats.qmc",
+        "--add-data",
+        f"{sobol_data}:{SOBOL_DATA.parent.as_posix()}",
         "--hidden-import",
         "sklearn.ensemble",
         "--collect-all",
@@ -123,6 +140,7 @@ def main() -> int:
     if len(candidates) != 1 or not candidates[0].is_file():
         print("Expected exactly one packaged EcoCorridor worker.", file=sys.stderr)
         return 2
+    verify_sobol_data(candidates[0], sobol_data)
     return 0
 
 

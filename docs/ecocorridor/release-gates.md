@@ -59,6 +59,11 @@ fails. Its success cannot override a failed policy check.
   sufficient evidence. Configured sensitive-location terms and coordinates are
   covered by the separate EcoCorridor policy layer. This bounded control does
   not claim to infer every name, place, or other possible personal identifier.
+- CI compares the Sobol direction table inside the frozen Python worker with
+  the locked SciPy data before compiling the Julia engine. This inspects the
+  archive without running it. The signed bundle smoke still requires a silent
+  worker and two Sobol points in opposite halves of each coordinate. A missing
+  table can yield duplicate points even when the worker exits successfully.
 - POSIX direct-evidence jobs must prove the complete isolated process group is
   absent after natural exit or bounded termination. A direct-child return code,
   PID-only check, sent signal, or unverified `taskkill` result cannot make a run
