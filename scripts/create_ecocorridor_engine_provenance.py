@@ -138,7 +138,7 @@ def _run_case(
     if (
         result.get("status") != "SUCCEEDED"
         or result.get("engine_name") != "Circuitscape"
-        or result.get("circuitscape_version") != "5.17.1"
+        or result.get("circuitscape_version") != "6.2.1"
         or [item.get("pair_id") for item in observed] != [item.get("pair_id") for item in expected]
     ):
         raise SystemExit(f"packaged engine identity or pairs differ for {case_id}")
@@ -152,7 +152,7 @@ def _run_case(
     if not errors or not all(math.isfinite(value) for value in errors) or max(errors) > tolerance:
         raise SystemExit(f"packaged engine conformance exceeded tolerance for {case_id}")
     authority = (
-        "CIRCUITSCAPE_5_17_1_OFFICIAL_FIXTURE"
+        "CIRCUITSCAPE_6_2_1_OFFICIAL_FIXTURE"
         if case_id == "official_circuitscape_sgverify4"
         else "HAND_CALCULATED_ANALYTIC"
     )
@@ -319,8 +319,8 @@ def main() -> int:
         "release_version": arguments.release_version.removeprefix("v"),
         "target": arguments.target,
         "engine_name": "Circuitscape",
-        "engine_version": "5.17.1",
-        "julia_version": "1.12.6",
+        "engine_version": "6.2.1",
+        "julia_version": "1.13.5",
         "engine_executable_sha256": manifest.executable_sha256,
         "engine_manifest_sha256": manifest.sha256,
         "engine_manifest_file_sha256": sha256_file(engine_manifest_path),

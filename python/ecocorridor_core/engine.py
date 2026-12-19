@@ -29,6 +29,7 @@ from .contracts import (
     RasterSemantics,
     canonical_sha256,
 )
+from .engine_manifest_gate import EngineManifestGateError, verify_circuitscape_manifest
 from .raster_io import RasterIOError, current_map_values_and_nodata
 from .resource_observability import (
     ObservedProcessCancelled,
@@ -38,10 +39,6 @@ from .resource_observability import (
 
 
 class UnsupportedConnectivityFeature(ValueError):
-    pass
-
-
-class EngineManifestGateError(RuntimeError):
     pass
 
 
@@ -96,12 +93,10 @@ def build_engine_manifest(
     julia_manifest = julia_project_directory / "Manifest.toml"
     if not julia_manifest.is_file():
         raise EngineManifestGateError(
-            "Julia Manifest.toml is absent; instantiate with Julia 1.12.6 and verify "
-            "Circuitscape 5.17.1 before packaging"
+            "Julia Manifest.toml is absent; instantiate with Julia 1.13.5 and verify "
+            "Circuitscape 6.2.1 before packaging"
         )
-    manifest_text = julia_manifest.read_text(encoding="utf-8")
-    if 'version = "5.17.1"' not in manifest_text:
-        raise EngineManifestGateError("Julia manifest does not pin Circuitscape 5.17.1")
+    verify_circuitscape_manifest(julia_manifest)
     required = [executable, julia_runtime, native_artifacts, wrapper, parser, metric_definitions]
     missing = [str(path) for path in required if not path.exists()]
     if missing:
@@ -201,7 +196,7 @@ class EngineProtocolResult(ContractModel):
     protocol_version: Literal["1.0"]
     status: Literal["SUCCEEDED", "FAILED"]
     engine_name: Literal["Circuitscape"]
-    circuitscape_version: Literal["5.17.1"]
+    circuitscape_version: Literal["6.2.1"]
     pair_metrics: list[ProtocolPairMetric] = Field(default_factory=list)
     matrix_path: str | None = None
     current_map_path: str | None = None
@@ -369,10 +364,8 @@ def effective_circuitscape_configuration_text(
         "[Calculation options]",
         "low_memory_mode = False",
         "parallelize = False",
-        "max_parallel = 1",
         "solver = cg+amg",
         "print_timings = False",
-        "preemptive_memory_release = True",
         "print_rusages = False",
         "scenario = pairwise",
         "[Short circuit regions (aka polygons)]",
@@ -384,7 +377,7 @@ def effective_circuitscape_configuration_text(
         "[Output options]",
         "set_null_currents_to_nodata = False",
         "set_null_voltages_to_nodata = False",
-        "compress_grids = True",
+        "compress_grids = False",
         f"write_cur_maps = {current}",
         f"write_cum_cur_map_only = {current}",
         "log_transform_maps = False",
@@ -412,6 +405,7 @@ def validate_effective_circuitscape_configuration(
     neighbor_rule: str,
     resistance_average: str,
     emit_current_map: bool,
+    retained_v5: bool = False,
 ) -> None:
     if not path.is_file() or path.is_symlink():
         raise EngineProtocolError("Circuitscape effective configuration is absent or unsafe")
@@ -422,6 +416,16 @@ def validate_effective_circuitscape_configuration(
         resistance_average=resistance_average,
         emit_current_map=emit_current_map,
     )
+    if retained_v5:
+        # Only the archived 5.17.1 verifier uses these retired solver keys.
+        expected = (
+            expected.replace("compress_grids = False", "compress_grids = True")
+            .replace("parallelize = False\n", "parallelize = False\nmax_parallel = 1\n")
+            .replace(
+                "print_timings = False\n",
+                "print_timings = False\npreemptive_memory_release = True\n",
+            )
+        )
     try:
         actual = path.read_text(encoding="utf-8")
     except UnicodeDecodeError as exc:

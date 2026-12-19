@@ -181,7 +181,7 @@ class UsefulnessDirectJobEvidence(ContractModel):
     qa_status: Literal["ACCEPTED"] = "ACCEPTED"
     qa_findings: tuple[()] = ()
     engine_name: Literal["Circuitscape"] = "Circuitscape"
-    engine_version: Literal["5.17.1"] = "5.17.1"
+    engine_version: Literal["6.2.1"] = "6.2.1"
     engine_executable_sha256: Sha256Digest
     engine_manifest_sha256: Sha256Digest
     engine_trust_profile: Literal[

@@ -68,7 +68,7 @@ def _job(index: int) -> dict[str, object]:
         "qa_status": "ACCEPTED",
         "qa_findings": [],
         "engine_name": "Circuitscape",
-        "engine_version": "5.17.1",
+        "engine_version": "6.2.1",
         "engine_executable_sha256": ENGINE_SHA256,
         "engine_manifest_sha256": ENGINE_MANIFEST_SHA256,
         "model_run_cache_key": token,

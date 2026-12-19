@@ -965,8 +965,8 @@
     },
     {
       "path": "benchmarks/ecocorridor/ridgeway/README.md",
-      "sha256": "8ae28a0200f5f71a9792219e725486e05eb50d8a105fb427391c1d02eaa514b8",
-      "byte_size": 6190,
+      "sha256": "a180a52f5692602d9830469491ee7080add26cc08083ee0a0decdea647a828cf",
+      "byte_size": 6285,
       "media_type": "text/markdown",
       "asset_role": "DOCUMENTATION",
       "repository_use": "DOCUMENTATION",

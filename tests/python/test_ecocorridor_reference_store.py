@@ -814,7 +814,7 @@ def _build_authoritative_reference_case(
                 protocol_version="1.0",
                 status="SUCCEEDED",
                 engine_name="Circuitscape",
-                circuitscape_version="5.17.1",
+                circuitscape_version="6.2.1",
                 pair_metrics=[
                     ProtocolPairMetric(
                         pair_id=item.pair_id,

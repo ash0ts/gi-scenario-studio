@@ -17,7 +17,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, Literal
 
 from ecocorridor_core.cache_identity import ridgeway_model_run_cache_payload
 from ecocorridor_core.claim_safety import assert_safe_rendered_ecological_copy
@@ -47,6 +47,7 @@ from ecocorridor_core.footprints import (
     FootprintProofDocument,
     verify_footprint_proof_document,
 )
+from ecocorridor_core.guided_evidence import RetainedManifest
 from ecocorridor_core.interventions import (
     apply_absolute_replacements,
     portfolio_cost,
@@ -76,6 +77,17 @@ RAW_UI_SCHEMA = "ecocorridor-replay/v1.1"
 UI_SCHEMA = "ecocorridor-replay/v1.2"
 MATRIX_ABSOLUTE_TOLERANCE = 1e-8
 MATRIX_RELATIVE_TOLERANCE = 1e-7
+
+
+class RetainedResult(EngineProtocolResult):
+    circuitscape_version: Literal["5.17.1"]
+
+
+@dataclass(frozen=True)
+class RetainedSources:
+    engine: dict[str, Path]
+    workflow: dict[str, Path]
+    packager: Path
 
 
 class PackagingError(RuntimeError):
@@ -178,12 +190,18 @@ def reviewed_report_sources() -> dict[str, tuple[Path, str]]:
 
 def ensure_reviewed_report_snapshots(
     evidence_root: Path,
+    *,
+    retained: RetainedSources | None = None,
 ) -> dict[str, tuple[Path, str, str]]:
     """Materialize and verify the exact allowlisted report dependencies."""
 
     snapshots: dict[str, tuple[Path, str, str]] = {}
     report_root = evidence_root / "report-snapshot"
-    for filename, (source, role) in reviewed_report_sources().items():
+    sources = reviewed_report_sources()
+    if retained is not None:
+        name = "package_ridgeway_evidence.py"
+        sources[name] = (retained.packager, sources[name][1])
+    for filename, (source, role) in sources.items():
         if not source.is_file() or source.is_symlink():
             raise PackagingError(f"reviewed report source is absent or unsafe: {filename}")
         digest = sha256_file(source)
@@ -421,7 +439,7 @@ def verify_source_evidence(
     }
     if role_counts != Counter(expected_roles):
         raise PackagingError(f"source semantic coverage is incomplete: {dict(role_counts)}")
-    with tempfile.TemporaryDirectory(prefix="ridgeway-packager-", dir="/private/tmp") as directory:
+    with tempfile.TemporaryDirectory(prefix="ridgeway-packager-") as directory:
         expected_root = Path(directory)
         expected_manifest = materialize_ridgeway_ascii(expected_root, fixture=fixture)
         if expected_manifest != manifest:
@@ -464,10 +482,11 @@ def verify_snapshots_against_reviewed_sources(
     workflow_files: dict[str, Path],
     workflow_records: dict[str, Any],
     components: dict[str, str],
+    retained: RetainedSources | None = None,
 ) -> None:
     """Reject a self-consistent snapshot that differs from reviewed release source."""
 
-    reviewed_engine = reviewed_engine_sources()
+    reviewed_engine = retained.engine if retained else reviewed_engine_sources()
     if set(engine_files) != set(reviewed_engine):
         raise PackagingError("engine snapshot file coverage differs from reviewed source")
     engine_component_by_path = {
@@ -477,16 +496,16 @@ def verify_snapshots_against_reviewed_sources(
         "bin/ecocorridor-engine.jl": "entrypoint",
     }
     for relative, reviewed in reviewed_engine.items():
-        retained = engine_files[relative]
+        recorded_engine = engine_files[relative]
         if (
             not reviewed.is_file()
             or reviewed.is_symlink()
-            or retained.read_bytes() != reviewed.read_bytes()
+            or recorded_engine.read_bytes() != reviewed.read_bytes()
             or components.get(engine_component_by_path[relative]) != sha256_file(reviewed)
         ):
             raise PackagingError(f"engine snapshot differs from reviewed source: {relative}")
 
-    reviewed_workflow = reviewed_workflow_sources()
+    reviewed_workflow = retained.workflow if retained else reviewed_workflow_sources()
     expected_labels = {*reviewed_workflow, "python_dependency_versions"}
     if set(workflow_records) != expected_labels:
         raise PackagingError("workflow snapshot allowlist differs from reviewed source")
@@ -522,10 +541,11 @@ def verify_snapshots_against_reviewed_sources(
 
 
 def verify_engine_and_workflow_snapshots(
-    evidence_root: Path, evidence_index: dict[str, Any]
+    evidence_root: Path, evidence_index: dict[str, Any], *, retained: RetainedSources | None = None
 ) -> tuple[Path, dict[str, Path]]:
+    manifest_type = RetainedManifest if retained else EngineManifest
     try:
-        manifest = EngineManifest.model_validate(evidence_index["engine_manifest"])
+        manifest = manifest_type.model_validate(evidence_index["engine_manifest"])
     except (KeyError, ValueError) as exc:
         raise PackagingError("typed EngineManifest is absent or invalid") from exc
     if manifest.sha256 != evidence_index.get("engine_manifest_sha256"):
@@ -538,7 +558,7 @@ def verify_engine_and_workflow_snapshots(
         or sha256_file(manifest_path) != record.get("sha256")
     ):
         raise PackagingError("retained EngineManifest record is absent or changed")
-    retained = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest_record = json.loads(manifest_path.read_text(encoding="utf-8"))
     engine_environment_components = {
         key: evidence_index.get("workflow_components", {}).get(key)
         for key in (
@@ -553,11 +573,11 @@ def verify_engine_and_workflow_snapshots(
         )
     }
     if (
-        retained.get("engine_manifest") != manifest.model_dump(mode="json")
-        or retained.get("engine_manifest_sha256") != manifest.sha256
-        or retained.get("engine_environment_sha256")
+        manifest_record.get("engine_manifest") != manifest.model_dump(mode="json")
+        or manifest_record.get("engine_manifest_sha256") != manifest.sha256
+        or manifest_record.get("engine_environment_sha256")
         != evidence_index.get("engine_environment_sha256")
-        or retained.get("engine_environment_components") != engine_environment_components
+        or manifest_record.get("engine_environment_components") != engine_environment_components
     ):
         raise PackagingError("retained EngineManifest record differs from the index")
     components = evidence_index.get("workflow_components")
@@ -599,6 +619,7 @@ def verify_engine_and_workflow_snapshots(
         workflow_files=workflow_files,
         workflow_records=workflow_records,
         components=components,
+        retained=retained,
     )
     expected_component_keys = {
         "julia_executable",
@@ -644,7 +665,8 @@ def verify_engine_and_workflow_snapshots(
         or manifest.wrapper_sha256 != components.get("wrapper")
         or manifest.parser_sha256 != components.get("python_protocol_parser")
         or manifest.metric_definitions_sha256 != components.get("metric_definitions")
-        or manifest.manifest_id != "ridgeway-circuitscape-5.17.1-julia-1.12.6"
+        or manifest.manifest_id
+        != f"ridgeway-circuitscape-{manifest.circuitscape_version}-julia-{manifest.julia_version}"
     ):
         raise PackagingError("typed EngineManifest differs from reviewed component identities")
     if canonical_sha256(components) != evidence_index.get("workflow_manifest_sha256"):
@@ -727,6 +749,7 @@ def verify_direct_job_semantics(
     job: dict[str, Any],
     complete: dict[str, Any],
     phase: str,
+    retained: RetainedSources | None = None,
 ) -> None:
     scenario = next(
         item for item in fixture.bundle.scenarios if item.scenario_id == job["scenario_id"]
@@ -811,13 +834,15 @@ def verify_direct_job_semantics(
         raise PackagingError(
             f"direct request differs from its exact contract: {job['direct_run_id']}"
         )
-    protocol = EngineProtocolResult.model_validate_json(result_path.read_text(encoding="utf-8"))
+    protocol_type = RetainedResult if retained else EngineProtocolResult
+    protocol = protocol_type.model_validate_json(result_path.read_text(encoding="utf-8"))
     expected_matrix_relative = "outputs/connectivity_resistances_3columns.out"
     expected_current_relative = "outputs/connectivity_cum_curmap.asc" if phase == "map" else None
     if (
         protocol.status != "SUCCEEDED"
         or protocol.engine_name != "Circuitscape"
-        or protocol.circuitscape_version != "5.17.1"
+        or protocol.circuitscape_version
+        != evidence_index["engine_manifest"]["circuitscape_version"]
         or protocol.matrix_path != expected_matrix_relative
         or protocol.current_map_path != expected_current_relative
         or protocol.review_mask_summaries
@@ -850,6 +875,7 @@ def verify_direct_job_semantics(
         neighbor_rule=scenario.neighbor_rule.value,
         resistance_average=scenario.resistance_average.value,
         emit_current_map=phase == "map",
+        retained_v5=retained is not None,
     )
     resistance_asset = assets[hypothesis.resistance_asset_id]
     baseline_path = evidence_root / "sources" / "resistance" / f"{hypothesis.hypothesis_id}.asc"
@@ -1993,7 +2019,13 @@ def write_archive(
     return final, archive_digest, byte_size
 
 
-def package(evidence_root: Path, publish_directory: Path, desktop_fixture: Path) -> dict[str, Any]:
+def package(
+    evidence_root: Path,
+    publish_directory: Path,
+    desktop_fixture: Path,
+    *,
+    retained: RetainedSources | None = None,
+) -> dict[str, Any]:
     evidence_root = evidence_root.resolve()
     fixture = build_ridgeway_fixture()
     evidence_path = evidence_root / "evidence-index.json"
@@ -2034,7 +2066,7 @@ def package(evidence_root: Path, publish_directory: Path, desktop_fixture: Path)
             raise PackagingError(f"direct evidence has a different {field}")
     source_manifest, source_files = verify_source_evidence(evidence_root, fixture, evidence_index)
     engine_manifest_path, snapshot_files = verify_engine_and_workflow_snapshots(
-        evidence_root, evidence_index
+        evidence_root, evidence_index, retained=retained
     )
     matrix_jobs = evidence_index["matrix_jobs"]
     map_jobs = evidence_index["map_jobs"]
@@ -2217,6 +2249,7 @@ def package(evidence_root: Path, publish_directory: Path, desktop_fixture: Path)
                         f"cache-source artifact lineage is inconsistent: {job['direct_run_id']}"
                     )
             verify_direct_job_semantics(
+                retained=retained,
                 evidence_root=evidence_root,
                 fixture=fixture,
                 evidence_index=evidence_index,
@@ -2320,7 +2353,7 @@ def package(evidence_root: Path, publish_directory: Path, desktop_fixture: Path)
         expected_diagnostics, key=lambda item: str(item["direct_run_id"])
     ):
         raise PackagingError("retained map diagnostic records differ from raw current rasters")
-    report_snapshots = ensure_reviewed_report_snapshots(evidence_root)
+    report_snapshots = ensure_reviewed_report_snapshots(evidence_root, retained=retained)
     for snapshot, digest, role in report_snapshots.values():
         add_member(
             members,

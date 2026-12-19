@@ -52,7 +52,7 @@ _REQUIRED_CASES = {
         1.0e-8,
     ),
     "official_circuitscape_sgverify4": (
-        "CIRCUITSCAPE_5_17_1_OFFICIAL_FIXTURE",
+        "CIRCUITSCAPE_6_2_1_OFFICIAL_FIXTURE",
         15,
         None,
         5.0e-8,
@@ -72,7 +72,7 @@ class EngineConformanceCase(ContractModel):
     ]
     authority: Literal[
         "HAND_CALCULATED_ANALYTIC",
-        "CIRCUITSCAPE_5_17_1_OFFICIAL_FIXTURE",
+        "CIRCUITSCAPE_6_2_1_OFFICIAL_FIXTURE",
     ]
     exact_engine_execution: Literal[True] = True
     passed: Literal[True] = True
@@ -151,8 +151,8 @@ class EngineBuildProvenanceReceipt(ContractModel):
     )
     target: Literal["macos-arm64", "macos-x64", "windows-x64"]
     engine_name: Literal["Circuitscape"] = "Circuitscape"
-    engine_version: Literal["5.17.1"] = "5.17.1"
-    julia_version: Literal["1.12.6"] = "1.12.6"
+    engine_version: Literal["6.2.1"] = "6.2.1"
+    julia_version: Literal["1.13.5"] = "1.13.5"
     engine_executable_sha256: Sha256Digest
     engine_manifest_sha256: Sha256Digest
     engine_manifest_file_sha256: Sha256Digest

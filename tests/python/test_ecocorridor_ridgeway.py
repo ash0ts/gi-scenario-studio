@@ -477,7 +477,7 @@ def test_direct_study_cache_requires_current_physics_and_semantic_identity(
                 "protocol_version": "1.0",
                 "status": "SUCCEEDED",
                 "engine_name": "Circuitscape",
-                "circuitscape_version": "5.17.1",
+                "circuitscape_version": "6.2.1",
                 "pair_metrics": [
                     {
                         "pair_id": "pair-a",

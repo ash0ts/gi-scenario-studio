@@ -53,8 +53,8 @@ env:
   NODE_VERSION: "22"
   PNPM_VERSION: "11.9.0"
   PYTHON_VERSION: "3.12"
-  RUST_VERSION: "1.88.0"
-  JULIA_VERSION: "1.12.6"
+  RUST_VERSION: "1.94.1"
+  JULIA_VERSION: "1.13.5"
 
 jobs:
   release-prerequisites:
@@ -775,6 +775,12 @@ jobs:
         with:
           version: ${{ env.JULIA_VERSION }}
 
+      - name: Provision and verify patched Julia libraries
+        shell: bash
+        run: >-
+          uv run --no-project --python "${PYTHON_VERSION}" python scripts/provision_ecocorridor_julia.py
+          --output "${RUNNER_TEMP}/ecocorridor-julia"
+
       - name: Install exact application dependencies
         run: |
           uv sync --locked --extra science --extra ecocorridor --extra ecocorridor-agents --extra ecocorridor-report --extra export --extra observability --extra release
@@ -919,6 +925,7 @@ jobs:
       - name: Generate exact packaged-engine conformance receipt
         shell: bash
         env:
+          JULIA_DEPOT_PATH: ${{ runner.temp }}/julia-depot
           ECO_TARGET: ${{ matrix.target }}
           EXECUTABLE_SUFFIX: ${{ matrix.executable_suffix }}
           RELEASE_VERSION: ${{ inputs.release_tag }}

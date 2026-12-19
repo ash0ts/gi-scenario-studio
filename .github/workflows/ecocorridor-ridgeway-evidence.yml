@@ -85,10 +85,16 @@ jobs:
             --run-only \
             --output "${api_root}/provenance.json"
 
-      - name: Install checksum-verified Julia 1.12.6
+      - name: Install checksum-verified Julia 1.13.5
         run: bash scripts/install_ci_julia.sh
 
-      - name: Instantiate the committed Circuitscape 5.17.1 environment
+      - name: Provision and verify patched Julia libraries
+        shell: bash
+        run: >-
+          python3 scripts/provision_ecocorridor_julia.py
+          --output "${RUNNER_TEMP}/ecocorridor-julia"
+
+      - name: Instantiate the committed Circuitscape 6.2.1 environment
         shell: bash
         env:
           JULIA_DEPOT_PATH: ${{ runner.temp }}/julia-depot
@@ -117,7 +123,7 @@ jobs:
           uv run --no-sync python
           benchmarks/ecocorridor/ridgeway/run_direct_study.py
           --output "${RUNNER_TEMP}/ridgeway-evidence"
-          --julia "${RUNNER_TEMP}/julia/bin/julia"
+          --julia "${RUNNER_TEMP}/ecocorridor-julia/bin/julia"
           --project "${GITHUB_WORKSPACE}/julia/EcoCorridorEngine"
           --depot "${RUNNER_TEMP}/julia-depot"
           --workers 4

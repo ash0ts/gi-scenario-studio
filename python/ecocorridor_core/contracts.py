@@ -1478,8 +1478,8 @@ class GridAlignmentApproval(ContractModel):
 class EngineManifest(ContractModel):
     manifest_id: str
     engine_name: Literal["Circuitscape"] = "Circuitscape"
-    julia_version: Literal["1.12.6"] = "1.12.6"
-    circuitscape_version: Literal["5.17.1"] = "5.17.1"
+    julia_version: Literal["1.13.5"] = "1.13.5"
+    circuitscape_version: Literal["6.2.1"] = "6.2.1"
     executable_sha256: Sha256Digest
     julia_runtime_sha256: Sha256Digest
     julia_manifest_sha256: Sha256Digest

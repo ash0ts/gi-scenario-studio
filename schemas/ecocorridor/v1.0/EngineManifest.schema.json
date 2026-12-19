@@ -28,8 +28,8 @@
       "type": "integer"
     },
     "circuitscape_version": {
-      "const": "5.17.1",
-      "default": "5.17.1",
+      "const": "6.2.1",
+      "default": "6.2.1",
       "title": "Circuitscape Version",
       "type": "string"
     },
@@ -72,8 +72,8 @@
       "type": "integer"
     },
     "julia_version": {
-      "const": "1.12.6",
-      "default": "1.12.6",
+      "const": "1.13.5",
+      "default": "1.13.5",
       "title": "Julia Version",
       "type": "string"
     },

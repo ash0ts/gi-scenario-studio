@@ -4,7 +4,7 @@ using JSON3
 using Test
 
 @testset "runtime package identity" begin
-    @test pkgversion(Circuitscape) == v"5.17.1"
+    @test pkgversion(Circuitscape) == v"6.2.1"
     @test EcoCorridorEngine.ENGINE_VERSION == string(pkgversion(Circuitscape))
 end
 
@@ -67,7 +67,7 @@ function write_ascii(path, values; nodata=-9999)
     end
 end
 
-function run_toy_landscape(resistance, focal)
+function run_toy_landscape(resistance, focal; emit_current_map=false)
     mktempdir() do directory
         write_ascii(joinpath(directory, "resistance.asc"), resistance)
         write_ascii(joinpath(directory, "focal.asc"), focal; nodata=0)
@@ -89,7 +89,7 @@ function run_toy_landscape(resistance, focal)
                 "omp_threads" => 1,
                 "neighbor_rule" => "FOUR",
                 "resistance_average" => "ARITHMETIC",
-                "emit_current_map" => false,
+                "emit_current_map" => emit_current_map,
             ),
             "pairs" => [
                 Dict(
@@ -106,6 +106,16 @@ function run_toy_landscape(resistance, focal)
             @test EcoCorridorEngine.run("request.json", "result.json") == 0
             result = JSON3.read(read("result.json", String))
             @test String(result.status) == "SUCCEEDED"
+            if emit_current_map
+                path = joinpath("outputs", "connectivity_cum_curmap.asc")
+                @test result.current_map_path == path
+                lines = readlines(path)
+                @test split(lines[1]) == ["ncols", string(size(resistance, 2))]
+                @test split(lines[2]) == ["nrows", string(size(resistance, 1))]
+                @test length(lines) == 6 + size(resistance, 1)
+            else
+                @test result.current_map_path === nothing
+            end
             return Float64(result.pair_metrics[1].effective_resistance)
         finally
             cd(previous)
@@ -117,7 +127,8 @@ end
     # Three two-ohm cells form two series edges between the focal endpoints.
     series = run_toy_landscape(
         [-9999.0 -9999.0 -9999.0; 2.0 2.0 2.0; -9999.0 -9999.0 -9999.0],
-        [0 0 0; 1 0 2; 0 0 0],
+        [0 0 0; 1 0 2; 0 0 0];
+        emit_current_map=true,
     )
     @test series ≈ 4.0 atol = 1.0e-8
 

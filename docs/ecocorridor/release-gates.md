@@ -6,29 +6,21 @@ a blocker, not an invitation to weaken policy.
 
 ## Current disposition
 
-**Full practitioner release: blocked.** A checksum-intact local Ridgeway
-reference package is present, while the earlier v1.0 archive remains explicitly
-historical. The current source-identity gate correctly reports `contracts`
-drift after the decision-rule and synchronization-contract hardening in this
-branch; a clean same-commit protected producer run and repack are required
-before that reference can be promoted for this revision. The local package
-cannot substitute for that execution attestation. The ecological
-release-asset manifest is present, and the adaptive benchmark has correctly
-selected Sobol because its historical ML gates failed. Draft PR #13 is pushed;
-its actionable executable failures are being repaired while the live dependency
-security gates correctly remain red. The protected cloud, provider-backed
-assistant, signing, deployment, and practitioner gates below have not been
-satisfied.
+**The full practitioner release remains blocked.** The local replay verifies
+the original Circuitscape 5.17.1 study by its exact archive and manifest
+digests. New direct runs require Circuitscape 6.2.1. A fresh reference and
+protected producer comparison, platform packaging and signing, provider
+evaluation and practitioner acceptance are still required.
 
 | Evidence area | Current state |
 |---|---|
-| Ridgeway 1,536 matrix + 60 map jobs | Prior-source local reference remains checksum-intact: 1,596 accepted jobs and archive `a0dc6b763347…`; current source-identity verification blocks on `contracts` drift pending a same-commit protected rerun and repack |
-| Ridgeway execution provenance | Gate implemented, evidence blocked: the manual protected producer workflow must execute a clean same-commit 1,596-job study after green Eco CI, publish its immutable Actions artifact, and pass the complete metric/current-raster differential; no successful producer run exists yet |
+| Ridgeway 1,536 matrix and 60 map jobs | The original archive `a0dc6b763347…` remains the checksum-pinned, local 5.17.1 reference. |
+| Ridgeway execution provenance | After green Eco CI, the protected producer must run all 1,596 jobs, publish an immutable artifact and pass the full metric and raster comparison. |
 | Ecological asset classification | Synthetic CC0 assets, including the manifest-bound local-reference trust record, are checksum- and relationship-checked; protected producer trust remains a separate unsatisfied gate |
 | Display and redacted story evidence | Source gate implemented: Decision Board and Scenario Detail re-verify authoritative selected/baseline direct-run chains, Decision Board reducers and dispositions reconcile to those verified primitives, and the shared synthetic story carries claim/run/artifact/QA links while excluding raster cells and private data; protected producer provenance remains separately required |
 | Adaptive search | Current v1.1 direct evidence can be fail-closed derived into separately versioned v2 tables, but no current campaign or immutable W&B pin exists; the historical campaign failed and remains `HISTORICAL_BENCHMARK_ONLY` / production `PROHIBITED`, so production remains scrambled Sobol |
-| Julia dependency vulnerability policy | Blocked: the PR #13 scan with database timestamp 2026-08-04T01:17:42Z found 73 unwaived records (3 critical, 32 high, 29 medium, 9 low), including critical findings in `LibSSH2_jll` and `OpenSSL_jll`; the current Julia 1.12.6 dependency graph has not resolved them |
-| Python release dependency policy | Release Ed25519 signing and verification now use pinned PyNaCl 1.6.2, and raw public/signature compatibility with the Rust host is regression-tested. The complete Presidio runtime (analyzer, anonymizer, and default NLP model) is not bundled, so EcoCorridor disables Weave's optional Presidio mode and uses a bounded deterministic offline redaction boundary instead. Release remains blocked because required Weave still resolves `polyfile-weave → pdfminer-six → cryptography 48.0.1`; the advisory remains visible to the unwaived dependency scan |
+| Julia dependency vulnerability policy | Scan the 1.13.5 manifest with its patched LibGit2 and OpenSSL artifacts. Require zero findings and current scanner evidence. |
+| Python release dependency policy | PyNaCl 1.6.2 signs release assets. Weave resolves cryptography 50.0.2 and the Intel Mac target needs a compatible audited wheel. |
 | Branch CI and target packaging | Release requires successful same-commit source workflows and installed-target evidence. A skipped PR build provides no packaging evidence. |
 | W&B Restricted integration | Blocked pending a supported authoritative scope resolver and invited service account |
 | Provider-backed Weave assistant evaluation | Native Agents adapter, bounded Review Brief tools, deterministic validators, 14-case × three-method campaign, immutable artifact verifier, claim-bound animation renderer, and append-only historical Report publisher are implemented; blocked pending approved provider/W&B configuration, a real protected campaign on `main`, exact Agents trace readback, Report publication, and practitioner usefulness evidence |
@@ -93,11 +85,8 @@ fails. Its success cannot override a failed policy check.
   Action commit and exact scanner version. CI fetches current vulnerability
   data without cache, retains its database metadata and JSON report, rejects a
   database older than 48 hours or an unsupported/broadened scan, and fails on
-  every reported severity. This job is intentionally red while the current
-  73-record finding set remains;
-  it is not waived to make the remaining executable checks appear green. The
-  protected release prerequisites repeat the scan with a newly downloaded
-  database rather than trusting an older PR result.
+  every reported severity. The protected release prerequisites repeat the
+  scan with a newly downloaded database.
 - W&B hash roundtrip/offline/expiry/quota checks and deterministic Weave
   evaluations in protected environments.
 - Full-inventory oversize-plan tests covering deterministic byte accounting,
@@ -113,20 +102,17 @@ fails. Its success cannot override a failed policy check.
 
 ## External gates
 
-- An upstream-compatible resolution of the remaining transitive
-  `weave → polyfile-weave → pdfminer-six → cryptography` advisory. Removing
-  Weave would violate the traced-assistant boundary, while forcing
-  `cryptography 50` does not satisfy the audited macOS x86_64 wheel target.
-  Neither dependency substitution nor a source build may silently remove that
-  target. The locked dependency scan remains unwaived and fail closed.
+- The Intel Mac installer requires a reviewed CPython 3.12 wheel for
+  `cryptography`. [Upstream removed Intel Mac support in 49.0.0](https://cryptography.io/en/latest/changelog/#v49-0-0).
+  Keep the release target and Weave dependency intact. The uv configuration
+  blocks implicit source builds for this dependency.
 - Complete PyNaCl signature, manifest, packaging, and installed-application
   verification. The protected secret
   `ECOCORRIDOR_RESOURCE_SIGNING_SEED_HEX` must contain exactly 64 lowercase
   hexadecimal characters encoding one 32-byte Ed25519 seed. The workflow
   materializes one trailing line feed without logging the value; PEM, base64,
   uppercase, expanded private-key, and whitespace variants fail closed.
-- An upstream-compatible Julia/JLL dependency resolution, followed by a genuine
-  package resolution and regeneration of the engine manifest, packaged engine,
+- Regenerate the engine manifest, packaged engine,
   Ridgeway fixtures, direct evidence, hashes, and differential acceptance
   evidence. Hand-editing the Julia Manifest or suppressing findings is not a
   release path.

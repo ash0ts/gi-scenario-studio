@@ -10,10 +10,10 @@ LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 PackageCompiler = "9b87118b-4619-50d2-8e1e-99f35a4d4d9d"
 
 [compat]
-Circuitscape = "=5.17.1"
+Circuitscape = "=6.2.1"
 JSON3 = "1"
 PackageCompiler = "2"
-julia = "1.12.6"
+julia = "=1.13.5"
 
 [extras]
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"

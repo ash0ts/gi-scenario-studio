@@ -92,8 +92,12 @@ keeps Python, Node, Rust, Julia, generated contracts, caches, and app data
 separate from GI Scenario Studio.
 
 Prerequisites for the source checks are Python 3.12, Node.js 22, pnpm 11.9.0,
-and `uv`. Rust 1.88.0 and Julia 1.12.6 are needed only for the native-host and
-direct-engine boundaries.
+and `uv`. Rust 1.94.1 and Julia 1.13.5 are needed only for the native-host and
+direct-engine boundaries. For Julia, follow the
+[verified runtime setup](../../julia/EcoCorridorEngine/MANIFEST_REQUIRED.md)
+before running the engine. Use a full Git checkout including main for the
+GI regression check. On Intel Macs, the complete observability environment
+requires a reviewed `cryptography` wheel. See the [release gates](release-gates.md).
 
 ```bash
 uv sync --locked \

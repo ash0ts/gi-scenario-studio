@@ -51,6 +51,7 @@ from .engine import (
     sha256_tree,
     validate_effective_circuitscape_configuration,
 )
+from .engine_manifest_gate import EngineManifestGateError, verify_circuitscape_manifest
 from .fixture_pipeline import (
     MaterializedFixtureFile,
     materialize_ridgeway_ascii,
@@ -285,6 +286,24 @@ def _ensure_workflow_snapshot(
     return records
 
 
+def _julia_environment(julia_depot: Path) -> dict[str, str]:
+    environment = {
+        key: os.environ[key]
+        for key in ("SYSTEMROOT", "WINDIR", "TMPDIR", "TEMP", "TMP")
+        if key in os.environ
+    }
+    environment.update(
+        {
+            "JULIA_DEPOT_PATH": str(julia_depot),
+            "JULIA_NUM_THREADS": "1",
+            "OPENBLAS_NUM_THREADS": "1",
+            "OMP_NUM_THREADS": "1",
+            "MKL_NUM_THREADS": "1",
+        }
+    )
+    return environment
+
+
 def _validate_engine_environment(
     julia_executable: Path,
     julia_project: Path,
@@ -300,18 +319,24 @@ def _validate_engine_environment(
     missing = [label for label, path in required.items() if not path.is_file()]
     if missing or not julia_depot.is_dir():
         raise DirectStudyError(f"pinned engine environment is incomplete: {missing}")
-    version = subprocess.run(
-        [str(julia_executable), "--version"],
-        capture_output=True,
-        text=True,
-        check=True,
-        timeout=30,
-    ).stdout.strip()
-    if version != "julia version 1.12.6":
-        raise DirectStudyError(f"expected Julia 1.12.6, observed {version!r}")
-    manifest_text = required["manifest"].read_text(encoding="utf-8")
-    if "[[deps.Circuitscape]]" not in manifest_text or 'version = "5.17.1"' not in manifest_text:
-        raise DirectStudyError("Manifest.toml does not pin Circuitscape 5.17.1")
+    # --version alone cannot distinguish stock Julia from the provisioned
+    # runtime. Check the actual libraries once before scheduling any work.
+    try:
+        verify_circuitscape_manifest(required["manifest"])
+        subprocess.run(
+            [
+                str(julia_executable),
+                "--startup-file=no",
+                "--history-file=no",
+                f"--project={julia_project}",
+                str(julia_project / "scripts" / "verify_manifest.jl"),
+            ],
+            env=_julia_environment(julia_depot),
+            check=True,
+            timeout=180,
+        )
+    except (EngineManifestGateError, OSError, subprocess.SubprocessError) as error:
+        raise DirectStudyError(f"Unable to verify the pinned Julia environment: {error}") from error
     julia_runtime = julia_executable.resolve().parent.parent
     native_artifacts = julia_depot / "artifacts"
     if not native_artifacts.is_dir():
@@ -340,7 +365,7 @@ def _validate_engine_environment(
     )
     engine_environment_sha256 = canonical_sha256(physics_components)
     public_manifest = EngineManifest(
-        manifest_id="ridgeway-circuitscape-5.17.1-julia-1.12.6",
+        manifest_id="ridgeway-circuitscape-6.2.1-julia-1.13.5",
         executable_sha256=physics_components["julia_executable"],
         julia_runtime_sha256=physics_components["julia_runtime_tree"],
         julia_manifest_sha256=physics_components["manifest"],
@@ -1129,23 +1154,12 @@ def _execute_job(
     ):
         raise DirectStudyError("materialized direct-job inputs differ from their cache identity")
     result_path = attempt / "result.json"
-    environment = {
-        key: os.environ[key]
-        for key in ("SYSTEMROOT", "WINDIR", "TMPDIR", "TEMP", "TMP")
-        if key in os.environ
-    }
-    environment.update(
-        {
-            "JULIA_DEPOT_PATH": str(julia_depot),
-            "JULIA_NUM_THREADS": "1",
-            "OPENBLAS_NUM_THREADS": "1",
-            "OMP_NUM_THREADS": "1",
-            "MKL_NUM_THREADS": "1",
-        }
-    )
+    environment = _julia_environment(julia_depot)
     observed = run_observed_process(
         [
             str(julia_executable),
+            "--startup-file=no",
+            "--history-file=no",
             f"--project={julia_project}",
             str(julia_project / "bin" / "ecocorridor-engine.jl"),
             "--request",

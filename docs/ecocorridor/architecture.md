@@ -10,7 +10,7 @@ Python scientific worker + Eco SQLite
     ├── transactional W&B/Weave outbox
     └── isolated prepared-run directory
             ↕ strict JSON request/result files
-        packaged Julia + Circuitscape 5.17.1
+        packaged Julia + Circuitscape 6.2.1
 ```
 
 ## Sources of authority

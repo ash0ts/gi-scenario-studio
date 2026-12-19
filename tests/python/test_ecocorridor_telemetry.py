@@ -871,7 +871,7 @@ def _seed_authoritative_project(
                     protocol_version="1.0",
                     status="SUCCEEDED",
                     engine_name="Circuitscape",
-                    circuitscape_version="5.17.1",
+                    circuitscape_version="6.2.1",
                     pair_metrics=[
                         ProtocolPairMetric(
                             pair_id=item.pair_id,

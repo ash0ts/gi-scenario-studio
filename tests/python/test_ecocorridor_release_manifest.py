@@ -154,7 +154,7 @@ def test_packaged_engine_smoke_requires_hand_calculated_series_result() -> None:
     result = {
         "status": "SUCCEEDED",
         "engine_name": "Circuitscape",
-        "circuitscape_version": "5.17.1",
+        "circuitscape_version": "6.2.1",
         "pair_metrics": [{"effective_resistance": 4.0}],
     }
 
@@ -281,8 +281,8 @@ def test_packaged_engine_manifest_hashes_final_staged_tree(tmp_path: Path) -> No
         json.dumps(
             {
                 "engine_name": "Circuitscape",
-                "julia_version": "1.12.6",
-                "circuitscape_version": "5.17.1",
+                "julia_version": "1.13.5",
+                "circuitscape_version": "6.2.1",
                 "julia_runtime_sha256": digest,
                 "native_artifacts_sha256": digest,
             }
@@ -658,8 +658,8 @@ def test_staged_dependency_inventory_requires_exact_professional_runtime_set(
         "application_version": "0.1.0",
         "source_commit_sha": "a" * 40,
         "target": "macos-arm64",
-        "julia_version": "1.12.6",
-        "circuitscape_version": "5.17.1",
+        "julia_version": "1.13.5",
+        "circuitscape_version": "6.2.1",
         "connectivity_mode": "raster_pairwise_resistance",
         "python_version": "3.12.11",
         "python_packages": {name: "1.0.0" for name in smoke.STAGED_RUNTIME_PACKAGES},
@@ -911,13 +911,8 @@ def test_engine_manifest_helper_emits_worker_contract(tmp_path: Path) -> None:
     artifacts.mkdir()
     (runtime / "runtime.bin").write_bytes(b"runtime")
     (artifacts / "solver.bin").write_bytes(b"native")
-    (project / "Manifest.toml").write_text(
-        "[[deps.Circuitscape]]\n"
-        'git-tree-sha1 = "d612b7cc82bc4ebc176f5d0a144a484503779c39"\n'
-        'uuid = "2b7a1792-8151-5239-925d-e2b8fdfa3201"\n'
-        'version = "5.17.1"\n',
-        encoding="utf-8",
-    )
+    committed = Path(__file__).resolve().parents[2] / "julia/EcoCorridorEngine/Manifest.toml"
+    (project / "Manifest.toml").write_bytes(committed.read_bytes())
     wrapper = tmp_path / "wrapper.jl"
     parser_path = tmp_path / "parser.py"
     metrics = tmp_path / "metrics.py"
@@ -963,7 +958,7 @@ def test_engine_manifest_helper_emits_worker_contract(tmp_path: Path) -> None:
     manifest = EngineManifest.model_validate_json(output.read_text(encoding="utf-8"))
     assert manifest.manifest_id == "release-test"
     assert manifest.platform == "test-target"
-    assert manifest.circuitscape_version == "5.17.1"
+    assert manifest.circuitscape_version == "6.2.1"
     assert manifest.executable_sha256 == hashlib.sha256(executable.read_bytes()).hexdigest()
 
 
@@ -1252,8 +1247,12 @@ def test_cyclonedx_inventory_covers_all_ecosystems(tmp_path: Path) -> None:
         if property_["name"] == "org.ecocorridor.package.ecosystem"
     }
     assert {"cargo", "generic", "julia", "npm", "pypi"}.issubset(ecosystems)
+    inventory = {
+        item["name"] for item in payload["components"] if item["purl"].startswith("pkg:npm/")
+    }
+    assert {"vite", "vitest", "axe-core", "@playwright/test"} <= inventory
     assert any(
-        component["name"] == "Circuitscape" and component["version"] == "5.17.1"
+        component["name"] == "Circuitscape" and component["version"] == "6.2.1"
         for component in payload["components"]
     )
 
