@@ -398,8 +398,13 @@ does not include a legacy `1.0` payload adapter.
 
 ## Desktop development
 
-The Tauri host additionally requires Rust 1.88 or newer and a target-specific
-worker sidecar at:
+The Tauri host requires Rust 1.94 or newer. CI uses 1.94.1. Linux builds also
+need the D-Bus development headers (`libdbus-1-dev` on Debian and Ubuntu).
+The desktop host still uses Secret Service on Linux, Keychain on macOS and
+Credential Manager on Windows. The service and account names stay the same.
+No credential export or migration is needed.
+
+Place the worker for the target platform at the following path.
 
 ```text
 apps/desktop/src-tauri/binaries/gi-scenario-worker-$TARGET_TRIPLE[.exe]
@@ -422,8 +427,8 @@ See [the desktop packaging contract](docs/platform-packaging.md).
 The required workflow runs Python tests and formatting, secret-boundary checks,
 schema and guided-projection drift checks, frontend tests/build, Rust formatting,
 Clippy and tests, plus an OSV v2.3.8 scan of `uv.lock`, `pnpm-lock.yaml`, and
-`Cargo.lock`. OSV findings fail closed unless they have an advisory-specific,
-expiring entry in [`osv-scanner.toml`](osv-scanner.toml). A deterministic policy
+`Cargo.lock`. OSV findings block CI. The [scanner configuration](osv-scanner.toml)
+contains no exceptions. A deterministic policy
 check rejects AGPL and SSPL dependency licenses and reports unresolved license
 metadata for packaging review. GitHub Dependency Review can be enabled as an
 additional check with `ENABLE_GHAS_DEPENDENCY_REVIEW=true` when the repository
