@@ -13,7 +13,6 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from agents.models.interface import Model
 from ecocorridor_core.assistants import (
     INTAKE_LIMITATION,
     AssistantRunAssociation,
@@ -214,6 +213,7 @@ def test_child_secrets_are_redacted_except_explicit_ipc_payload() -> None:
     assert set(frame) == {0}
 
 
+@pytest.mark.usefixtures("requires_agents_sdk")
 def test_model_routes_only_wandb_inference_to_the_weave_project(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -518,7 +518,7 @@ def test_native_generation_readback_rejects_non_generation_op() -> None:
         )
 
 
-class _ScriptedOneTurnModel(Model):
+class _ScriptedResponses:
     def __init__(self, output: dict[str, Any]) -> None:
         self.output = output
         self.calls = 0
@@ -655,6 +655,7 @@ class _FakeWeaveClient:
         ),
     ],
 )
+@pytest.mark.usefixtures("requires_agents_sdk", "requires_weave")
 def test_pinned_agents_sdk_runs_one_no_tool_turn_with_only_weave_processor(
     monkeypatch: pytest.MonkeyPatch,
     operation: str,
@@ -664,9 +665,13 @@ def test_pinned_agents_sdk_runs_one_no_tool_turn_with_only_weave_processor(
     import ecocorridor_core.native_agents_process as process_module
     import weave
     import weave.integrations.openai_agents.openai_agents as integration
+    from agents.models.interface import Model
+
+    class ScriptedModel(_ScriptedResponses, Model):
+        pass
 
     child = _child(operation)
-    model = _ScriptedOneTurnModel(output)
+    model = ScriptedModel(output)
     client = _FakeWeaveClient()
     installed: list[list[Any]] = []
     real_set = agents.set_trace_processors
@@ -698,6 +703,7 @@ def test_pinned_agents_sdk_runs_one_no_tool_turn_with_only_weave_processor(
     assert all("provider-test-key" not in json.dumps(value) for value in gate.values())
 
 
+@pytest.mark.usefixtures("requires_agents_sdk", "requires_weave")
 def test_exact_weave_readback_rejects_wrong_predetermined_trace(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

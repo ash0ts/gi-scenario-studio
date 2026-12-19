@@ -12,12 +12,12 @@ import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
+from importlib.util import find_spec
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from agents.models.interface import Model
 from ecocorridor_core.assistants import AssistantRunAssociation
 from ecocorridor_core.contracts import canonical_sha256
 from ecocorridor_core.review_brief import (
@@ -185,7 +185,10 @@ def test_stage_failure_preserves_provider_classification_and_bounds_generic_erro
         )
 
 
+@pytest.mark.usefixtures("requires_weave")
 def test_weave_pii_redaction_uses_offline_cached_presidio_engine(tmp_path: Path) -> None:
+    if find_spec("en_core_web_sm") is None:
+        pytest.skip("The offline English model requires the ecocorridor-agents extra")
     import tldextract
     import weave.utils.pii_redaction as weave_pii
 
@@ -483,6 +486,7 @@ def test_ipc_serialization_reveals_secrets_only_in_explicit_frame() -> None:
     assert set(payload) == {0}
 
 
+@pytest.mark.usefixtures("requires_agents_sdk")
 def test_model_routes_only_wandb_inference_to_the_weave_project(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -870,6 +874,7 @@ def test_runner_enforces_expanded_model_visible_context_before_credentials(
     assert subprocess_client.requests == []
 
 
+@pytest.mark.usefixtures("requires_agents_sdk")
 def test_all_and_only_eight_read_only_tools_are_registered() -> None:
     child = _child()
     request = ReviewBriefRunnerRequest.model_validate(child.runner_request)
@@ -1509,6 +1514,7 @@ class _FakeDelegate:
         return
 
 
+@pytest.mark.usefixtures("requires_agents_sdk", "requires_weave")
 def test_weave_processor_replaces_root_with_hash_only_gate_and_exact_readback(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -1718,7 +1724,7 @@ def test_child_process_malformed_frame_returns_safe_framed_rejection(tmp_path: P
     assert b"test-key" not in stderr
 
 
-class _ScriptedAgentsModel(Model):
+class _ScriptedResponses:
     """Pinned Agents SDK model seam that exercises real tool/structured-output turns."""
 
     def __init__(self, snapshot_sha256: str) -> None:
@@ -1860,6 +1866,7 @@ class _FakeNativeWeaveClient:
         return self.calls[call_id]
 
 
+@pytest.mark.usefixtures("requires_agents_sdk", "requires_weave")
 def test_pinned_agents_sdk_executes_real_bounded_tools_and_installs_only_weave_processor(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -1867,6 +1874,10 @@ def test_pinned_agents_sdk_executes_real_bounded_tools_and_installs_only_weave_p
     import ecocorridor_core.review_brief_agent_process as process_module
     import weave
     import weave.integrations.openai_agents.openai_agents as integration
+    from agents.models.interface import Model
+
+    class ScriptedModel(_ScriptedResponses, Model):
+        pass
 
     child = _child()
     client = _FakeNativeWeaveClient()
@@ -1883,7 +1894,7 @@ def test_pinned_agents_sdk_executes_real_bounded_tools_and_installs_only_weave_p
     monkeypatch.setattr(
         process_module,
         "_model",
-        lambda _child: _ScriptedAgentsModel(_child.runner_request["snapshot"]["snapshot_sha256"]),
+        lambda _child: ScriptedModel(_child.runner_request["snapshot"]["snapshot_sha256"]),
     )
     monkeypatch.setattr(process_module, "_configure_environment", lambda _child: None)
     try:

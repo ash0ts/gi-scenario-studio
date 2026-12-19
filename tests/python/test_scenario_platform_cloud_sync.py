@@ -7,6 +7,7 @@ import sqlite3
 import sys
 import types
 from collections.abc import Mapping
+from importlib.util import find_spec
 from pathlib import Path
 from typing import Any
 
@@ -272,6 +273,7 @@ def _outbox_state(repository: ScenarioRepository, outbox_id: str) -> dict[str, A
     return dict(row)
 
 
+@pytest.mark.skipif(find_spec("wandb") is None, reason="W&B SDK requires the observability extra")
 def test_locked_wandb_sdk_exposes_exact_run_lookup_contract() -> None:
     import wandb
     from scenario_platform import cloud_sync
