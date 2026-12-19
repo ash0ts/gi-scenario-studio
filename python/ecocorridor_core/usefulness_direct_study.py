@@ -227,9 +227,9 @@ class UsefulnessDirectJobEvidence(ContractModel):
             raise ValueError("cache reuse requires a separate cache lookup observation")
         if not self.cached and self.cache_lookup_observation is not None:
             raise ValueError("fresh direct execution cannot claim a cache lookup observation")
-        if (
-            self.engine_trust_profile == "PROTECTED_GITHUB_ATTESTED_SIGNED_RELEASE"
-        ) != (self.engine_provenance_receipt_sha256 is not None):
+        if (self.engine_trust_profile == "PROTECTED_GITHUB_ATTESTED_SIGNED_RELEASE") != (
+            self.engine_provenance_receipt_sha256 is not None
+        ):
             raise ValueError("direct job engine trust and provenance receipt disagree")
         return self
 
@@ -262,9 +262,7 @@ class UsefulnessDirectStudyResult(ContractModel):
 
     @model_validator(mode="after")
     def validate_engine_trust(self) -> UsefulnessDirectStudyResult:
-        production = self.engine_trust_profile == (
-            "PROTECTED_GITHUB_ATTESTED_SIGNED_RELEASE"
-        )
+        production = self.engine_trust_profile == ("PROTECTED_GITHUB_ATTESTED_SIGNED_RELEASE")
         if production != (self.engine_provenance_receipt_sha256 is not None):
             raise ValueError("direct-study result engine trust is inconsistent")
         if self.state == "COMPLETED_TEST_ONLY_UNPUBLISHABLE" and production:
@@ -291,9 +289,7 @@ class UsefulnessEvidencePackageReceipt(ContractModel):
     engine_provenance_receipt_sha256: Sha256Digest
     engine_attestation_verification_sha256: Sha256Digest
     engine_provenance_path: Path = Field(exclude=True, repr=False)
-    engine_attestation_bundle_path: Path | None = Field(
-        default=None, exclude=True, repr=False
-    )
+    engine_attestation_bundle_path: Path | None = Field(default=None, exclude=True, repr=False)
     source_repository: str
     source_commit: str
     source_tree_clean: Literal[True] = True
@@ -311,9 +307,8 @@ class SourceRepositoryIdentity(ContractModel):
 
     @model_validator(mode="after")
     def valid_git_identity(self) -> SourceRepositoryIdentity:
-        if (
-            len(self.source_commit) not in {40, 64}
-            or any(character not in "0123456789abcdef" for character in self.source_commit)
+        if len(self.source_commit) not in {40, 64} or any(
+            character not in "0123456789abcdef" for character in self.source_commit
         ):
             raise ValueError("source commit must be a lowercase Git object ID")
         try:
@@ -455,9 +450,7 @@ def validate_usefulness_engine_manifest(
 ) -> tuple[Path, EngineManifest, str]:
     """Validate a typed engine manifest against the executable and current sources."""
 
-    expected_engine_sha256 = _require_digest(
-        expected_engine_sha256, "engine executable identity"
-    )
+    expected_engine_sha256 = _require_digest(expected_engine_sha256, "engine executable identity")
     supplied = manifest_path.expanduser()
     try:
         metadata = os.lstat(supplied)
@@ -496,7 +489,9 @@ def validate_usefulness_engine_manifest(
     stale = [
         field
         for field, source in source_paths.items()
-        if not source.is_file() or source.is_symlink() or sha256_file(source) != getattr(manifest, field)
+        if not source.is_file()
+        or source.is_symlink()
+        or sha256_file(source) != getattr(manifest, field)
     ]
     if stale:
         raise UsefulnessDirectStudyError(
@@ -547,8 +542,7 @@ def validate_production_engine_provenance(
     if (
         verified.receipt.test_only
         or not verified.receipt.publishable
-        or verified.receipt.trust_profile
-        != "PROTECTED_GITHUB_ATTESTED_SIGNED_RELEASE"
+        or verified.receipt.trust_profile != "PROTECTED_GITHUB_ATTESTED_SIGNED_RELEASE"
         or not verified.attestation.verified
     ):
         raise UsefulnessDirectStudyError(
@@ -758,9 +752,9 @@ def _current_raster_is_valid(
             source_value = expected.values[row][column]
             source_missing = source_value is None or source_value == expected.grid.nodata
             current_value = values[row][column]
-            current_missing = (
-                math.isnan(nodata) and math.isnan(current_value)
-            ) or math.isclose(current_value, nodata, rel_tol=0.0, abs_tol=1e-9)
+            current_missing = (math.isnan(nodata) and math.isnan(current_value)) or math.isclose(
+                current_value, nodata, rel_tol=0.0, abs_tol=1e-9
+            )
             if source_missing:
                 source_nodata_count += 1
                 if current_missing:
@@ -800,9 +794,7 @@ def _current_raster_is_valid(
     elif source_nodata_count == source_nodata_zero_count:
         nodata_encoding = "ZERO_OUTSIDE_RETAINED_SOURCE_MASK"
     else:
-        raise UsefulnessDirectStudyError(
-            "current raster mixes incompatible source-mask encodings"
-        )
+        raise UsefulnessDirectStudyError("current raster mixes incompatible source-mask encodings")
     return (
         valid_count,
         positive_count,
@@ -920,23 +912,21 @@ def _validate_attempt(
         raise UsefulnessDirectStudyError("request resources differ from the isolated inputs")
     validate_effective_circuitscape_configuration(
         configuration_path,
-        resource_paths={key: value for key, value in expected_resources.items() if key != "review_mask"},
+        resource_paths={
+            key: value for key, value in expected_resources.items() if key != "review_mask"
+        },
         output_directory="outputs",
         neighbor_rule=scenario.neighbor_rule.value,
         resistance_average=scenario.resistance_average.value,
         emit_current_map=True,
     )
     try:
-        protocol = EngineProtocolResult.model_validate_json(
-            result_path.read_text(encoding="utf-8")
-        )
+        protocol = EngineProtocolResult.model_validate_json(result_path.read_text(encoding="utf-8"))
     except (UnicodeDecodeError, ValueError) as exc:
         raise UsefulnessDirectStudyError("engine result protocol is invalid") from exc
     if protocol.status != "SUCCEEDED" or protocol.warnings or protocol.failure_message:
         raise UsefulnessDirectStudyError("direct job is not a warning-free successful result")
-    requested_pairs = tuple(
-        PreparedPair.model_validate(pair) for pair in request.get("pairs", [])
-    )
+    requested_pairs = tuple(PreparedPair.model_validate(pair) for pair in request.get("pairs", []))
     if tuple(pair.pair_id for pair in requested_pairs) != row.pair_ids:
         raise UsefulnessDirectStudyError("request focal-pair set differs from the run plan")
     try:
@@ -986,9 +976,7 @@ def _validate_attempt(
 def _job_completion_payload(job: UsefulnessDirectJobEvidence) -> dict[str, object]:
     payload: dict[str, object] = {
         "schema_version": COMPLETION_SCHEMA,
-        "job": job.model_dump(
-            mode="json", exclude={"cached", "cache_lookup_observation"}
-        ),
+        "job": job.model_dump(mode="json", exclude={"cached", "cache_lookup_observation"}),
     }
     payload["completion_sha256"] = canonical_sha256(payload)
     return payload
@@ -1346,12 +1334,10 @@ def verify_complete_usefulness_ensemble(
         raise UsefulnessDirectStudyError("direct evidence contains duplicate jobs")
     if len({job.engine_manifest_sha256 for job in ordered}) != 1:
         raise UsefulnessDirectStudyError("direct evidence spans multiple engine manifests")
-    if len(
-        {
-            (job.engine_trust_profile, job.engine_provenance_receipt_sha256)
-            for job in ordered
-        }
-    ) != 1:
+    if (
+        len({(job.engine_trust_profile, job.engine_provenance_receipt_sha256) for job in ordered})
+        != 1
+    ):
         raise UsefulnessDirectStudyError("direct evidence spans multiple engine trust identities")
     by_portfolio: dict[tuple[str, str], set[str]] = {}
     exact_output_by_unchanged_input: dict[tuple[str, ...], str] = {}
@@ -1395,9 +1381,7 @@ def verify_complete_usefulness_ensemble(
                 "quantitative_qa": job.matrix_current_coherence.model_dump(mode="json"),
             }
         )
-        previous_output = exact_output_by_unchanged_input.setdefault(
-            unchanged_input, exact_output
-        )
+        previous_output = exact_output_by_unchanged_input.setdefault(unchanged_input, exact_output)
         if previous_output != exact_output:
             raise UsefulnessDirectStudyError(
                 "unchanged direct inputs produced inconsistent matrix/current evidence"
@@ -1426,9 +1410,7 @@ def _workflow_sources() -> dict[str, Path]:
         "usefulness_direct_executor": Path(__file__),
         "engine_protocol_parser": Path(__file__).with_name("engine.py"),
         "engine_provenance_validator": Path(__file__).with_name("engine_provenance.py"),
-        "engine_provenance_generator": (
-            root / "scripts/create_ecocorridor_engine_provenance.py"
-        ),
+        "engine_provenance_generator": (root / "scripts/create_ecocorridor_engine_provenance.py"),
         "current_raster_parser": Path(__file__).with_name("raster_io.py"),
         "resource_observability": Path(__file__).with_name("resource_observability.py"),
         "python_project_manifest": root / "pyproject.toml",
@@ -1492,8 +1474,7 @@ def _ensure_package_sources(
             raise UsefulnessDirectStudyError("engine provenance changed before packaging")
         if (
             role == "engine_attestation_bundle"
-            and _sha_bytes(payload)
-            != engine_provenance.attestation.attestation_bundle_sha256
+            and _sha_bytes(payload) != engine_provenance.attestation.attestation_bundle_sha256
         ):
             raise UsefulnessDirectStudyError(
                 "engine provenance attestation bundle changed before packaging"
@@ -1759,7 +1740,12 @@ def _read_safe_archive(archive_path: Path) -> dict[str, bytes]:
                 if len(members) >= MAX_ARCHIVE_MEMBERS:
                     raise UsefulnessDirectStudyError("direct-evidence archive has too many files")
                 _require_safe_relative(member.name)
-                if member.name in members or not member.isfile() or member.issym() or member.islnk():
+                if (
+                    member.name in members
+                    or not member.isfile()
+                    or member.issym()
+                    or member.islnk()
+                ):
                     raise UsefulnessDirectStudyError("direct-evidence archive member is unsafe")
                 if member.size < 0 or member.size > MAX_ARCHIVE_MEMBER_BYTES:
                     raise UsefulnessDirectStudyError("direct-evidence archive member is oversized")
@@ -1893,8 +1879,7 @@ def verify_usefulness_evidence_package(
         or manifest.get("engine_executable_sha256") != expected_engine_sha256
         or manifest.get("engine_manifest_sha256") != engine_manifest_sha256
         or manifest.get("engine_manifest_file_sha256") != engine_manifest_file_sha256
-        or manifest.get("engine_trust_profile")
-        != "PROTECTED_GITHUB_ATTESTED_SIGNED_RELEASE"
+        or manifest.get("engine_trust_profile") != "PROTECTED_GITHUB_ATTESTED_SIGNED_RELEASE"
         or manifest.get("engine_provenance_receipt_sha256")
         != verified_provenance.receipt_file_sha256
         or manifest.get("engine_attestation_verification_sha256")
@@ -1906,17 +1891,15 @@ def verify_usefulness_evidence_package(
         or manifest.get("usefulness_claims_promoted") is not False
         or manifest.get("release_eligible") is not False
         or source_identity.source_tree_clean is not True
-        or manifest.get("outcome_promotion")
-        != "BLOCKED_PENDING_ANALYSIS_AND_ADJUDICATION"
+        or manifest.get("outcome_promotion") != "BLOCKED_PENDING_ANALYSIS_AND_ADJUDICATION"
     ):
         raise UsefulnessDirectStudyError("direct-evidence manifest fails its claim boundary")
     bundle = manifest.get("evidence_bundle")
     if not isinstance(bundle, dict) or bundle.get("filename") != archive_path.name:
         raise UsefulnessDirectStudyError("direct-evidence archive identity is inconsistent")
-    if (
-        sha256_file(archive_path) != bundle.get("sha256")
-        or archive_path.stat().st_size != bundle.get("byte_size")
-    ):
+    if sha256_file(archive_path) != bundle.get(
+        "sha256"
+    ) or archive_path.stat().st_size != bundle.get("byte_size"):
         raise UsefulnessDirectStudyError("direct-evidence archive differs from its manifest")
     members = _read_safe_archive(archive_path)
     if len(members) != bundle.get("file_count"):
@@ -1925,10 +1908,9 @@ def verify_usefulness_evidence_package(
     if index_name != "evidence-index.json" or index_name not in members:
         raise UsefulnessDirectStudyError("direct-evidence archive omits its index")
     index_bytes = members[index_name]
-    if (
-        _sha_bytes(index_bytes) != bundle.get("internal_index_sha256")
-        or _sha_bytes(index_bytes) != manifest.get("evidence_index_sha256")
-    ):
+    if _sha_bytes(index_bytes) != bundle.get("internal_index_sha256") or _sha_bytes(
+        index_bytes
+    ) != manifest.get("evidence_index_sha256"):
         raise UsefulnessDirectStudyError("direct-evidence index hash is inconsistent")
     index = json.loads(index_bytes)
     asserted_content = index.get("evidence_index_content_sha256")
@@ -1944,10 +1926,8 @@ def verify_usefulness_evidence_package(
         or index.get("engine_executable_sha256") != expected_engine_sha256
         or index.get("engine_manifest_sha256") != engine_manifest_sha256
         or index.get("engine_manifest_file_sha256") != engine_manifest_file_sha256
-        or index.get("engine_trust_profile")
-        != "PROTECTED_GITHUB_ATTESTED_SIGNED_RELEASE"
-        or index.get("engine_provenance_receipt_sha256")
-        != verified_provenance.receipt_file_sha256
+        or index.get("engine_trust_profile") != "PROTECTED_GITHUB_ATTESTED_SIGNED_RELEASE"
+        or index.get("engine_provenance_receipt_sha256") != verified_provenance.receipt_file_sha256
         or index.get("engine_attestation_verification_sha256")
         != verified_provenance.attestation.verification_sha256
         or index.get("job_count") != 160
@@ -1995,22 +1975,21 @@ def verify_usefulness_evidence_package(
         raise UsefulnessDirectStudyError(
             "archived engine attestation verification differs from independent readback"
         )
-    if verified_provenance.attestation_bundle_path is not None and members.get(
-        "engine-attestation-bundle.jsonl"
-    ) != verified_provenance.attestation_bundle_path.read_bytes():
+    if (
+        verified_provenance.attestation_bundle_path is not None
+        and members.get("engine-attestation-bundle.jsonl")
+        != verified_provenance.attestation_bundle_path.read_bytes()
+    ):
         raise UsefulnessDirectStudyError(
             "archived engine attestation bundle differs from the verified bundle"
         )
-    jobs = tuple(
-        UsefulnessDirectJobEvidence.model_validate(job) for job in index.get("jobs", [])
-    )
+    jobs = tuple(UsefulnessDirectJobEvidence.model_validate(job) for job in index.get("jobs", []))
     verify_complete_usefulness_ensemble(jobs, catalog=catalog)
     if any(job.engine_manifest_sha256 != engine_manifest_sha256 for job in jobs):
         raise UsefulnessDirectStudyError("archived direct jobs bind another engine manifest")
     if any(
         job.engine_trust_profile != "PROTECTED_GITHUB_ATTESTED_SIGNED_RELEASE"
-        or job.engine_provenance_receipt_sha256
-        != verified_provenance.receipt_file_sha256
+        or job.engine_provenance_receipt_sha256 != verified_provenance.receipt_file_sha256
         for job in jobs
     ):
         raise UsefulnessDirectStudyError(
@@ -2122,7 +2101,9 @@ def run_usefulness_direct_study(
     try:
         lock.acquire(timeout=0)
     except FileLockTimeout as exc:
-        raise UsefulnessDirectStudyError("another usefulness direct study owns this output") from exc
+        raise UsefulnessDirectStudyError(
+            "another usefulness direct study owns this output"
+        ) from exc
     jobs: list[UsefulnessDirectJobEvidence] = []
     try:
         futures: dict[Future[UsefulnessDirectJobEvidence], DirectRunPlanRow] = {}

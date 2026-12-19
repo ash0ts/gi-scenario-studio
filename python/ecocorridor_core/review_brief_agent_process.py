@@ -392,9 +392,7 @@ class _InvocationContext:
                     "REVIEW_BRIEF_AGENT_FINDING_TRAVERSAL_INCOMPLETE"
                 )
         elif not set(selected).issubset(self.inspected_finding_aliases):
-            raise ReviewBriefAgentRuntimeError(
-                "REVIEW_BRIEF_AGENT_SELECTED_FINDING_NOT_INSPECTED"
-            )
+            raise ReviewBriefAgentRuntimeError("REVIEW_BRIEF_AGENT_SELECTED_FINDING_NOT_INSPECTED")
         if (
             self.traversal_mode == "FORCED_EXHAUSTIVE"
             and self.resolved_evidence_aliases != expected_evidence

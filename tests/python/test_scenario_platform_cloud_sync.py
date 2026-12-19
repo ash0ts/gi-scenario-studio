@@ -273,11 +273,10 @@ def _outbox_state(repository: ScenarioRepository, outbox_id: str) -> dict[str, A
 
 
 def test_locked_wandb_sdk_exposes_exact_run_lookup_contract() -> None:
+    import wandb
     from scenario_platform import cloud_sync
     from wandb.apis.normalize import normalize_exceptions
     from wandb.errors import CommError
-
-    import wandb
 
     assert wandb.__version__ == "0.28.1"
     assert callable(wandb.Api.runs)

@@ -39,8 +39,7 @@ DIRECT_SECTION_ID = "usefulness-direct-evidence/v1"
 DIRECT_SECTION_START = f"<!-- ecocorridor-owned-section:{DIRECT_SECTION_ID}:start"
 DIRECT_SECTION_END = f"<!-- ecocorridor-owned-section:{DIRECT_SECTION_ID}:end -->"
 DIRECT_UPLOAD_AUTHORIZATION = (
-    "PUBLIC_CC0_SELF_AUTHORED_USEFULNESS_DIRECT_EVIDENCE_ONLY_"
-    "NO_REAL_LOCATIONS_OR_SPECIES"
+    "PUBLIC_CC0_SELF_AUTHORED_USEFULNESS_DIRECT_EVIDENCE_ONLY_NO_REAL_LOCATIONS_OR_SPECIES"
 )
 OUTCOME_BLOCKER = "BLOCKED_PENDING_ANALYSIS_AND_ADJUDICATION"
 MAX_INDEX_BYTES = 32 * 1024 * 1024
@@ -131,9 +130,7 @@ def _require_web_origin(value: object, *, web_base_url: str, label: str) -> str:
     return rendered
 
 
-def _expected_run_url(
-    *, web_base_url: str, entity: str, project: str, run_id: str
-) -> str:
+def _expected_run_url(*, web_base_url: str, entity: str, project: str, run_id: str) -> str:
     for value, label in ((entity, "entity"), (project, "project"), (run_id, "run ID")):
         if not re.fullmatch(r"[A-Za-z0-9_.-]+", value):
             raise ValueError(f"W&B {label} contains unsupported characters")
@@ -143,8 +140,7 @@ def _expected_run_url(
 def _is_not_found(error: Exception) -> bool:
     response = getattr(error, "response", None)
     return (
-        getattr(error, "status_code", None) == 404
-        or getattr(response, "status_code", None) == 404
+        getattr(error, "status_code", None) == 404 or getattr(response, "status_code", None) == 404
     )
 
 
@@ -167,9 +163,7 @@ def _normalize_repository_url(value: object) -> str:
 
 
 class PushedSourceReceipt(ContractModel):
-    schema_version: Literal["ecocorridor-pushed-source/v1"] = (
-        "ecocorridor-pushed-source/v1"
-    )
+    schema_version: Literal["ecocorridor-pushed-source/v1"] = "ecocorridor-pushed-source/v1"
     source_repository: str
     source_commit: str = Field(pattern=r"^[0-9a-f]{40,64}$")
     source_tree_clean: Literal[True] = True
@@ -185,9 +179,7 @@ class PushedSourceReceipt(ContractModel):
             raise ValueError("source repository must use canonical credential-free HTTPS")
         if self.upstream_commit != self.source_commit:
             raise ValueError("pushed upstream commit differs from the package source commit")
-        expected = canonical_sha256(
-            self.model_dump(mode="json", exclude={"receipt_sha256"})
-        )
+        expected = canonical_sha256(self.model_dump(mode="json", exclude={"receipt_sha256"}))
         if self.receipt_sha256 != expected:
             raise ValueError("pushed-source receipt digest differs from its contents")
         return self
@@ -246,9 +238,7 @@ class GitPushedSourceVerifier:
     ) -> PushedSourceReceipt:
         root = repository_root.resolve()
         head = self._runner(("git", "rev-parse", "HEAD"), root)
-        status = self._runner(
-            ("git", "status", "--porcelain=v1", "--untracked-files=all"), root
-        )
+        status = self._runner(("git", "status", "--porcelain=v1", "--untracked-files=all"), root)
         branch = self._runner(("git", "symbolic-ref", "--short", "HEAD"), root)
         if head != source_commit:
             raise PermissionError("package source commit differs from checked-out HEAD")
@@ -257,17 +247,13 @@ class GitPushedSourceVerifier:
         if not re.fullmatch(r"[A-Za-z0-9._/-]+", branch):
             raise PermissionError("publication requires an attached branch with a safe name")
         remote = self._runner(("git", "config", "--get", f"branch.{branch}.remote"), root)
-        upstream_ref = self._runner(
-            ("git", "config", "--get", f"branch.{branch}.merge"), root
-        )
+        upstream_ref = self._runner(("git", "config", "--get", f"branch.{branch}.merge"), root)
         if not remote or remote == "." or not re.fullmatch(r"[A-Za-z0-9_.-]+", remote):
             raise PermissionError("publication branch has no supported remote upstream")
         if not re.fullmatch(r"refs/heads/[A-Za-z0-9._/-]+", upstream_ref):
             raise PermissionError("publication branch has no supported upstream branch")
         remote_url = self._runner(("git", "remote", "get-url", remote), root)
-        if _normalize_repository_url(remote_url) != _normalize_repository_url(
-            source_repository
-        ):
+        if _normalize_repository_url(remote_url) != _normalize_repository_url(source_repository):
             raise PermissionError("package source repository differs from branch upstream")
         remote_line = self._runner(
             ("git", "ls-remote", "--exit-code", source_repository, upstream_ref), root
@@ -308,9 +294,7 @@ class DirectEvidenceTable(ContractModel):
     @model_validator(mode="after")
     def validate_table(self) -> Self:
         expected = (
-            DIRECT_JOB_COLUMNS
-            if self.name == "usefulness_direct_jobs"
-            else RESOURCE_QA_COLUMNS
+            DIRECT_JOB_COLUMNS if self.name == "usefulness_direct_jobs" else RESOURCE_QA_COLUMNS
         )
         if self.columns != expected:
             raise ValueError("direct-evidence Table columns differ from the approved projection")
@@ -361,9 +345,7 @@ class DirectEvidencePublicationPlan(ContractModel):
     engine_manifest_file_sha256: Sha256Digest
     engine_provenance_receipt_sha256: Sha256Digest
     engine_attestation_verification_sha256: Sha256Digest
-    artifact_files: tuple[DirectEvidenceArtifactFile, ...] = Field(
-        min_length=4, max_length=5
-    )
+    artifact_files: tuple[DirectEvidenceArtifactFile, ...] = Field(min_length=4, max_length=5)
     artifact_manifest_sha256: Sha256Digest
     direct_evidence_complete: Literal[True] = True
     job_count: Literal[160] = 160
@@ -371,17 +353,13 @@ class DirectEvidencePublicationPlan(ContractModel):
     outcome_analysis: Literal["BLOCKED"] = "BLOCKED"
     adjudication: Literal["BLOCKED"] = "BLOCKED"
     usefulness_claims: Literal["BLOCKED"] = "BLOCKED"
-    outcome_promotion: Literal["BLOCKED_PENDING_ANALYSIS_AND_ADJUDICATION"] = (
-        OUTCOME_BLOCKER
-    )
+    outcome_promotion: Literal["BLOCKED_PENDING_ANALYSIS_AND_ADJUDICATION"] = OUTCOME_BLOCKER
     tables: tuple[DirectEvidenceTable, ...] = Field(min_length=2, max_length=2)
     manifest_path: Path = Field(exclude=True, repr=False)
     archive_path: Path = Field(exclude=True, repr=False)
     engine_manifest_path: Path = Field(exclude=True, repr=False)
     engine_provenance_path: Path = Field(exclude=True, repr=False)
-    engine_attestation_bundle_path: Path | None = Field(
-        default=None, exclude=True, repr=False
-    )
+    engine_attestation_bundle_path: Path | None = Field(default=None, exclude=True, repr=False)
     plan_sha256: Sha256Digest
 
     @model_validator(mode="after")
@@ -439,9 +417,7 @@ class DirectEvidencePublicationPlan(ContractModel):
             "engine_manifest_file_sha256": self.engine_manifest_file_sha256,
             "engine_trust_profile": "PROTECTED_GITHUB_ATTESTED_SIGNED_RELEASE",
             "engine_provenance_receipt_sha256": self.engine_provenance_receipt_sha256,
-            "engine_attestation_verification_sha256": (
-                self.engine_attestation_verification_sha256
-            ),
+            "engine_attestation_verification_sha256": (self.engine_attestation_verification_sha256),
             "artifact_manifest_sha256": self.artifact_manifest_sha256,
             "job_count": 160,
             "qa_accepted_jobs": 160,
@@ -473,9 +449,7 @@ class DirectEvidencePublicationPlan(ContractModel):
     @property
     def artifact_paths(self) -> dict[str, Path]:
         archive_name = next(
-            item.logical_name
-            for item in self.artifact_files
-            if item.role == "PACKAGE_ARCHIVE"
+            item.logical_name for item in self.artifact_files if item.role == "PACKAGE_ARCHIVE"
         )
         paths = {
             "direct-evidence-manifest.json": self.manifest_path,
@@ -545,9 +519,7 @@ def _project_tables(
     resource_rows: list[tuple[Any, ...]] = []
     for value in jobs_value:
         job = _required_mapping(value, label="direct job")
-        resource = _required_mapping(
-            job.get("resource_observation"), label="resource observation"
-        )
+        resource = _required_mapping(job.get("resource_observation"), label="resource observation")
         coherence = _required_mapping(
             job.get("matrix_current_coherence"), label="matrix/current QA"
         )
@@ -702,10 +674,9 @@ def prepare_direct_evidence_publication(
     ):
         raise PermissionError("only blocked, self-authored CC0 direct evidence may be uploaded")
     index = _read_verified_index(resolved_archive)
-    if (
-        index.get("evidence_index_content_sha256") is None
-        or receipt.evidence_index_sha256 != sha256_file_from_archive_index(resolved_archive)
-    ):
+    if index.get(
+        "evidence_index_content_sha256"
+    ) is None or receipt.evidence_index_sha256 != sha256_file_from_archive_index(resolved_archive):
         raise DirectEvidencePublicationError("archive index changed after package verification")
     tables = _project_tables(index, engine_manifest_sha256=receipt.engine_manifest_sha256)
     archive_logical_name = resolved_archive.name
@@ -730,12 +701,10 @@ def prepare_direct_evidence_publication(
     if (
         by_role["PACKAGE_MANIFEST"].sha256 != receipt.manifest_sha256
         or by_role["PACKAGE_ARCHIVE"].sha256 != receipt.archive_sha256
-        or by_role["ENGINE_MANIFEST"].sha256
-        != package_manifest.get("engine_manifest_file_sha256")
+        or by_role["ENGINE_MANIFEST"].sha256 != package_manifest.get("engine_manifest_file_sha256")
         or receipt.engine_manifest_sha256 != package_manifest.get("engine_manifest_sha256")
         or expected_engine_sha256 != package_manifest.get("engine_executable_sha256")
-        or by_role["ENGINE_PROVENANCE"].sha256
-        != receipt.engine_provenance_receipt_sha256
+        or by_role["ENGINE_PROVENANCE"].sha256 != receipt.engine_provenance_receipt_sha256
         or package_manifest.get("engine_trust_profile")
         != "PROTECTED_GITHUB_ATTESTED_SIGNED_RELEASE"
         or package_manifest.get("engine_provenance_receipt_sha256")
@@ -746,9 +715,7 @@ def prepare_direct_evidence_publication(
         raise DirectEvidencePublicationError(
             "publication inputs differ from the exact verified engine/package identity"
         )
-    artifact_manifest_sha256 = canonical_sha256(
-        [item.model_dump(mode="json") for item in files]
-    )
+    artifact_manifest_sha256 = canonical_sha256([item.model_dump(mode="json") for item in files])
     run_id = (
         "usefulness-direct-"
         f"{receipt.manifest_sha256[:8]}{receipt.archive_sha256[:8]}"
@@ -775,9 +742,7 @@ def prepare_direct_evidence_publication(
         "engine_manifest_sha256": receipt.engine_manifest_sha256,
         "engine_manifest_file_sha256": by_role["ENGINE_MANIFEST"].sha256,
         "engine_provenance_receipt_sha256": receipt.engine_provenance_receipt_sha256,
-        "engine_attestation_verification_sha256": (
-            receipt.engine_attestation_verification_sha256
-        ),
+        "engine_attestation_verification_sha256": (receipt.engine_attestation_verification_sha256),
         "artifact_files": files,
         "artifact_manifest_sha256": artifact_manifest_sha256,
         "direct_evidence_complete": True,
@@ -794,9 +759,7 @@ def prepare_direct_evidence_publication(
         "engine_provenance_path": resolved_engine_provenance,
         "engine_attestation_bundle_path": resolved_attestation_bundle,
     }
-    draft = DirectEvidencePublicationPlan.model_construct(
-        **payload, plan_sha256="0" * 64
-    )
+    draft = DirectEvidencePublicationPlan.model_construct(**payload, plan_sha256="0" * 64)
     payload["plan_sha256"] = canonical_sha256(
         draft.model_dump(mode="json", exclude={"plan_sha256"})
     )
@@ -867,9 +830,9 @@ class DirectEvidenceCloudReceipt(ContractModel):
 
 
 class DirectEvidencePublicationReceipt(ContractModel):
-    schema_version: Literal[
+    schema_version: Literal["ecocorridor-usefulness-direct-publication-receipt/v1"] = (
         "ecocorridor-usefulness-direct-publication-receipt/v1"
-    ] = "ecocorridor-usefulness-direct-publication-receipt/v1"
+    )
     status: Literal["COMPLETE_DIRECT_EVIDENCE_ONLY"] = "COMPLETE_DIRECT_EVIDENCE_ONLY"
     plan_sha256: Sha256Digest
     run_id: str
@@ -926,9 +889,7 @@ class DirectEvidencePublicationReceipt(ContractModel):
 
 
 class DirectEvidencePublisher(Protocol):
-    def publish_plan(
-        self, plan: DirectEvidencePublicationPlan
-    ) -> DirectEvidenceCloudReceipt: ...
+    def publish_plan(self, plan: DirectEvidencePublicationPlan) -> DirectEvidenceCloudReceipt: ...
 
     def append_report_section(
         self,
@@ -1076,9 +1037,7 @@ def _direct_sections(blocks: Sequence[Any]) -> list[tuple[str, list[Any]]]:
     return sections
 
 
-def append_direct_evidence_section(
-    existing: Sequence[Any], owned: Sequence[Any]
-) -> list[Any]:
+def append_direct_evidence_section(existing: Sequence[Any], owned: Sequence[Any]) -> list[Any]:
     sections = _direct_sections(owned)
     if len(sections) != 1:
         raise ValueError("publisher must supply exactly one direct-evidence section")
@@ -1128,12 +1087,8 @@ class WandbDirectEvidencePublisher:
             import wandb_workspaces.reports.v2 as reports_module  # type: ignore[import-not-found,no-redef]
         self.entity = entity
         self.project = project
-        self.api_base_url = _safe_https_url(
-            api_base_url, label="W&B API base URL"
-        ).rstrip("/")
-        self.web_base_url = _safe_https_url(
-            web_base_url, label="W&B web base URL"
-        ).rstrip("/")
+        self.api_base_url = _safe_https_url(api_base_url, label="W&B API base URL").rstrip("/")
+        self.web_base_url = _safe_https_url(web_base_url, label="W&B web base URL").rstrip("/")
         _expected_run_url(
             web_base_url=self.web_base_url,
             entity=entity,
@@ -1161,9 +1116,7 @@ class WandbDirectEvidencePublisher:
             "engine_manifest_file_sha256": plan.engine_manifest_file_sha256,
             "engine_trust_profile": "PROTECTED_GITHUB_ATTESTED_SIGNED_RELEASE",
             "engine_provenance_receipt_sha256": plan.engine_provenance_receipt_sha256,
-            "engine_attestation_verification_sha256": (
-                plan.engine_attestation_verification_sha256
-            ),
+            "engine_attestation_verification_sha256": (plan.engine_attestation_verification_sha256),
             "source_commit": plan.source_commit,
             "pushed_source_receipt_sha256": plan.pushed_source_receipt_sha256,
             "license": "CC0-1.0",
@@ -1176,9 +1129,7 @@ class WandbDirectEvidencePublisher:
             "usefulness_claims": "BLOCKED",
         }
 
-    def _verify_artifact(
-        self, plan: DirectEvidencePublicationPlan, *, artifact_ref: str
-    ) -> str:
+    def _verify_artifact(self, plan: DirectEvidencePublicationPlan, *, artifact_ref: str) -> str:
         artifact = self._api().artifact(artifact_ref)
         metadata = dict(getattr(artifact, "metadata", {}) or {})
         expected_metadata = self._artifact_metadata(plan)
@@ -1245,9 +1196,7 @@ class WandbDirectEvidencePublisher:
                     and all(config.get(key) == value for key, value in plan.run_config.items())
                     and all(
                         summary.get(key) == value
-                        for key, value in plan.expected_summary(
-                            artifact_ref=artifact_ref
-                        ).items()
+                        for key, value in plan.expected_summary(artifact_ref=artifact_ref).items()
                     )
                 )
                 if valid:
@@ -1275,9 +1224,8 @@ class WandbDirectEvidencePublisher:
             ) from exc
         config = dict(getattr(run, "config", {}) or {})
         summary = dict(getattr(run, "summary", {}) or {})
-        if (
-            str(getattr(run, "state", "")).casefold() != "finished"
-            or any(config.get(key) != value for key, value in plan.run_config.items())
+        if str(getattr(run, "state", "")).casefold() != "finished" or any(
+            config.get(key) != value for key, value in plan.run_config.items()
         ):
             raise DirectEvidencePublicationError(
                 "deterministic W&B run ID is occupied by nonmatching state"
@@ -1301,9 +1249,7 @@ class WandbDirectEvidencePublisher:
             artifact_manifest_sha256=plan.artifact_manifest_sha256,
         )
 
-    def publish_plan(
-        self, plan: DirectEvidencePublicationPlan
-    ) -> DirectEvidenceCloudReceipt:
+    def publish_plan(self, plan: DirectEvidencePublicationPlan) -> DirectEvidenceCloudReceipt:
         _verify_plan_files(plan)
         reused = self._reuse_completed(plan)
         if reused is not None:
@@ -1314,9 +1260,7 @@ class WandbDirectEvidencePublisher:
             project=self.project,
             run_id=plan.run_id,
         )
-        with tempfile.TemporaryDirectory(
-            prefix="ecocorridor-direct-evidence-wandb-"
-        ) as temporary:
+        with tempfile.TemporaryDirectory(prefix="ecocorridor-direct-evidence-wandb-") as temporary:
             settings = self.wandb.Settings(
                 base_url=self.api_base_url,
                 console="off",
@@ -1384,9 +1328,7 @@ class WandbDirectEvidencePublisher:
                     raise DirectEvidencePublicationError(
                         "W&B did not return an immutable artifact version"
                     )
-                for key, value in plan.expected_summary(
-                    artifact_ref=artifact_ref
-                ).items():
+                for key, value in plan.expected_summary(artifact_ref=artifact_ref).items():
                     run.summary[key] = value
                 run.finish(exit_code=0)
             except Exception:
@@ -1423,9 +1365,7 @@ class WandbDirectEvidencePublisher:
             ):
                 raise PermissionError("existing W&B Report belongs to another destination")
             existing = list(report.blocks)
-            existing_digest = canonical_sha256(
-                [_block_representation(block) for block in existing]
-            )
+            existing_digest = canonical_sha256([_block_representation(block) for block in existing])
             owned = build_direct_evidence_report_section(self.reports, plan, cloud)
             expected_marker, expected_body = _direct_sections(owned)[0]
             expected_body_sha256 = canonical_sha256(
@@ -1448,27 +1388,20 @@ class WandbDirectEvidencePublisher:
                         str(getattr(readback, "entity", "")) != self.entity
                         or str(getattr(readback, "project", "")) != self.project
                     ):
-                        raise PermissionError(
-                            "read-back W&B Report belongs to another destination"
-                        )
+                        raise PermissionError("read-back W&B Report belongs to another destination")
                     blocks = list(readback.blocks)
                     sections = _direct_sections(blocks)
                     matches = [body for marker, body in sections if marker == expected_marker]
                     preserved = (
                         canonical_sha256(
-                            [
-                                _block_representation(block)
-                                for block in blocks[: len(existing)]
-                            ]
+                            [_block_representation(block) for block in blocks[: len(existing)]]
                         )
                         == existing_digest
                     )
                     verified = bool(
                         preserved
                         and len(matches) == 1
-                        and canonical_sha256(
-                            [_block_representation(block) for block in matches[0]]
-                        )
+                        and canonical_sha256([_block_representation(block) for block in matches[0]])
                         == expected_body_sha256
                     )
                     if verified:

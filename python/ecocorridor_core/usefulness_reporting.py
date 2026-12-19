@@ -48,9 +48,7 @@ USEFULNESS_RUN_KIND = "usefulness_report"
 
 
 def _canonical_receipt_bytes(value: Mapping[str, Any]) -> bytes:
-    return (json.dumps(value, sort_keys=True, indent=2, ensure_ascii=True) + "\n").encode(
-        "utf-8"
-    )
+    return (json.dumps(value, sort_keys=True, indent=2, ensure_ascii=True) + "\n").encode("utf-8")
 
 
 def _credential_free_https(value: object) -> bool:
@@ -98,9 +96,7 @@ def _historical_verification_failures(
     if github_provenance is None or github_provenance_file_sha256 is None:
         failures.append("MISSING_GITHUB_ACTIONS_PROVENANCE_RECEIPT")
     else:
-        canonical_sha = hashlib.sha256(
-            _canonical_receipt_bytes(github_provenance)
-        ).hexdigest()
+        canonical_sha = hashlib.sha256(_canonical_receipt_bytes(github_provenance)).hexdigest()
         if canonical_sha != github_provenance_file_sha256:
             failures.append("NONCANONICAL_GITHUB_ACTIONS_PROVENANCE_BYTES")
         artifact = github_provenance.get("artifact")
@@ -109,8 +105,7 @@ def _historical_verification_failures(
             f"{github_provenance.get('run_id')}"
         )
         if (
-            github_provenance.get("schema_version")
-            != "ecocorridor-github-actions-provenance/v1.0"
+            github_provenance.get("schema_version") != "ecocorridor-github-actions-provenance/v1.0"
             or github_provenance.get("repository") != campaign.source_repository
             or github_provenance.get("workflow_path")
             != ".github/workflows/ecocorridor-review-brief-evaluation.yml"
@@ -145,8 +140,7 @@ def _historical_verification_failures(
         if canonical_sha != wandb_receipt_file_sha256:
             failures.append("NONCANONICAL_WANDB_READBACK_RECEIPT_BYTES")
         if (
-            wandb_receipt.get("schema_version")
-            != "ecocorridor-review-brief-publication-receipt/v1"
+            wandb_receipt.get("schema_version") != "ecocorridor-review-brief-publication-receipt/v1"
             or wandb_receipt.get("status") != "PUBLISHED"
             or wandb_receipt.get("section_id") != "review-brief-agent-evaluation/v1"
             or wandb_receipt.get("campaign_sha256") != campaign.campaign_sha256
@@ -164,16 +158,13 @@ def _historical_verification_failures(
         ):
             failures.append("WANDB_READBACK_RECEIPT_IDENTITY_MISMATCH")
     traces = _trace_receipts(campaign)
-    if (
-        len(traces) != campaign.provider_conversation_count
-        or any(
-            item["trace_status"] != "VERIFIED"
-            or item["trace_readback_verified"] is not True
-            or not item["weave_call_id"]
-            or not item["weave_trace_id"]
-            or not _credential_free_https(item["weave_trace_url"])
-            for item in traces
-        )
+    if len(traces) != campaign.provider_conversation_count or any(
+        item["trace_status"] != "VERIFIED"
+        or item["trace_readback_verified"] is not True
+        or not item["weave_call_id"]
+        or not item["weave_trace_id"]
+        or not _credential_free_https(item["weave_trace_url"])
+        for item in traces
     ):
         failures.append("PROVIDER_TRACE_READBACK_RECEIPTS_INCOMPLETE")
     return tuple(sorted(set(failures)))
@@ -228,9 +219,7 @@ class HistoricalCampaignEvidence(ContractModel):
         default=None, pattern=r"^[0-9a-f]{64}$"
     )
     wandb_readback_receipt: dict[str, Any] | None = None
-    wandb_readback_receipt_file_sha256: str | None = Field(
-        default=None, pattern=r"^[0-9a-f]{64}$"
-    )
+    wandb_readback_receipt_file_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     provider_trace_receipts_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     evidence_status: Literal["UNVERIFIED_HISTORICAL", "VERIFIED_HISTORICAL"]
     verification_failures: tuple[str, ...]
@@ -253,9 +242,7 @@ class HistoricalCampaignEvidence(ContractModel):
         )
         if failures != self.verification_failures:
             raise ValueError("historical verification findings differ from retained receipts")
-        expected_status = (
-            "VERIFIED_HISTORICAL" if not failures else "UNVERIFIED_HISTORICAL"
-        )
+        expected_status = "VERIFIED_HISTORICAL" if not failures else "UNVERIFIED_HISTORICAL"
         if self.evidence_status != expected_status:
             raise ValueError("historical evidence status differs from receipt verification")
         return self
@@ -336,20 +323,14 @@ class HistoricalCampaignEvidence(ContractModel):
             github_actions_provenance_file_sha256=github_sha,
             wandb_readback_receipt=wandb,
             wandb_readback_receipt_file_sha256=wandb_sha,
-            provider_trace_receipts_sha256=canonical_sha256(
-                list(_trace_receipts(campaign))
-            ),
-            evidence_status=(
-                "VERIFIED_HISTORICAL" if not failures else "UNVERIFIED_HISTORICAL"
-            ),
+            provider_trace_receipts_sha256=canonical_sha256(list(_trace_receipts(campaign))),
+            evidence_status=("VERIFIED_HISTORICAL" if not failures else "UNVERIFIED_HISTORICAL"),
             verification_failures=failures,
         )
 
 
 class HistoricalReviewBriefSummary(ContractModel):
-    evidence_status: Literal[
-        "NOT_SUPPLIED", "UNVERIFIED_HISTORICAL", "VERIFIED_HISTORICAL"
-    ]
+    evidence_status: Literal["NOT_SUPPLIED", "UNVERIFIED_HISTORICAL", "VERIFIED_HISTORICAL"]
     campaign_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     campaign_file_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     dataset_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
@@ -362,15 +343,9 @@ class HistoricalReviewBriefSummary(ContractModel):
     github_actions_provenance_file_sha256: str | None = Field(
         default=None, pattern=r"^[0-9a-f]{64}$"
     )
-    github_artifact_digest: str | None = Field(
-        default=None, pattern=r"^sha256:[0-9a-f]{64}$"
-    )
-    wandb_readback_receipt_file_sha256: str | None = Field(
-        default=None, pattern=r"^[0-9a-f]{64}$"
-    )
-    provider_trace_receipts_sha256: str | None = Field(
-        default=None, pattern=r"^[0-9a-f]{64}$"
-    )
+    github_artifact_digest: str | None = Field(default=None, pattern=r"^sha256:[0-9a-f]{64}$")
+    wandb_readback_receipt_file_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    provider_trace_receipts_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     trace_integrity_verified: bool = False
     verification_failures: tuple[str, ...] = ()
     record_count: int = Field(ge=0)
@@ -405,9 +380,7 @@ class HistoricalReviewBriefSummary(ContractModel):
             )
         ):
             raise ValueError("an absent historical campaign cannot report counts")
-        if supplied and (
-            self.record_count != 42 or self.provider_conversation_count != 22
-        ):
+        if supplied and (self.record_count != 42 or self.provider_conversation_count != 22):
             raise ValueError(
                 "the retained historical campaign must contain exactly 42 records "
                 "and 22 provider-backed conversations"
@@ -483,18 +456,14 @@ class UsefulnessPublicationPlan(ContractModel):
             and historical.source_repository != self.source_repository
         ):
             raise ValueError("historical campaign belongs to a different source repository")
-        github_payload = self.artifact_payloads.get(
-            "historical-github-actions-provenance.json"
-        )
-        wandb_payload = self.artifact_payloads.get(
-            "historical-wandb-readback-receipt.json"
-        )
-        trace_payload = self.artifact_payloads.get(
-            "historical-provider-trace-receipts.json"
-        )
-        if not isinstance(github_payload, Mapping) or not isinstance(
-            wandb_payload, Mapping
-        ) or not isinstance(trace_payload, Mapping):
+        github_payload = self.artifact_payloads.get("historical-github-actions-provenance.json")
+        wandb_payload = self.artifact_payloads.get("historical-wandb-readback-receipt.json")
+        trace_payload = self.artifact_payloads.get("historical-provider-trace-receipts.json")
+        if (
+            not isinstance(github_payload, Mapping)
+            or not isinstance(wandb_payload, Mapping)
+            or not isinstance(trace_payload, Mapping)
+        ):
             raise TypeError("historical receipt payloads are absent")
         if historical.evidence_status == "VERIFIED_HISTORICAL":
             github_sha = hashlib.sha256(_artifact_bytes(github_payload)).hexdigest()
@@ -509,12 +478,10 @@ class UsefulnessPublicationPlan(ContractModel):
             github_run_id = github_payload.get("run_id")
             github_attempt = github_payload.get("run_attempt")
             expected_github_url = (
-                f"https://github.com/{historical.source_repository}/actions/runs/"
-                f"{github_run_id}"
+                f"https://github.com/{historical.source_repository}/actions/runs/{github_run_id}"
             )
             if (
-                github_payload.get("schema_version")
-                != "ecocorridor-github-actions-provenance/v1.0"
+                github_payload.get("schema_version") != "ecocorridor-github-actions-provenance/v1.0"
                 or github_payload.get("repository") != historical.source_repository
                 or github_payload.get("head_sha") != historical.source_commit
                 or github_payload.get("workflow_path")
@@ -540,8 +507,7 @@ class UsefulnessPublicationPlan(ContractModel):
                 or artifact.get("size_in_bytes", 0) <= 0
                 or wandb_payload.get("schema_version")
                 != "ecocorridor-review-brief-publication-receipt/v1"
-                or wandb_payload.get("section_id")
-                != "review-brief-agent-evaluation/v1"
+                or wandb_payload.get("section_id") != "review-brief-agent-evaluation/v1"
                 or wandb_payload.get("campaign_sha256") != historical.campaign_sha256
                 or wandb_payload.get("dataset_sha256") != historical.dataset_sha256
                 or wandb_payload.get("run_id") != historical.run_id
@@ -561,12 +527,10 @@ class UsefulnessPublicationPlan(ContractModel):
                 or trace_payload.get("campaign_sha256") != historical.campaign_sha256
                 or trace_payload.get("provider_conversation_count")
                 != historical.provider_conversation_count
-                or trace_payload.get("receipts_sha256")
-                != historical.provider_trace_receipts_sha256
+                or trace_payload.get("receipts_sha256") != historical.provider_trace_receipts_sha256
                 or not isinstance(traces, list)
                 or len(traces) != historical.provider_conversation_count
-                or canonical_sha256(traces)
-                != historical.provider_trace_receipts_sha256
+                or canonical_sha256(traces) != historical.provider_trace_receipts_sha256
                 or any(
                     item.get("trace_status") != "VERIFIED"
                     or item.get("trace_readback_verified") is not True
@@ -624,29 +588,34 @@ def derive_frozen_input_sha256s(
             }
         ),
         "randomization": canonical_sha256(
-            {"design": "THREE_PERIOD_WILLIAMS_LATIN_SQUARE", "seeds": [1103, 2207, 3301, 4409, 5501]}
+            {
+                "design": "THREE_PERIOD_WILLIAMS_LATIN_SQUARE",
+                "seeds": [1103, 2207, 3301, 4409, 5501],
+            }
         ),
         "model_slate": canonical_sha256(list(model_ids)),
         "prompts": _source_sha256(agent_source),
         "tools": _source_sha256(tool_source),
         "validators": canonical_sha256(
-            {"review_brief": _source_sha256(evaluator_source), "study": _source_sha256(study_source)}
+            {
+                "review_brief": _source_sha256(evaluator_source),
+                "study": _source_sha256(study_source),
+            }
         ),
         "cost_basis": cost_basis.basis_sha256,
         "statistical_analysis": canonical_sha256(
-            {"source": _source_sha256(study_source), "bootstrap_resamples": 10_000, "confidence": 0.95}
+            {
+                "source": _source_sha256(study_source),
+                "bootstrap_resamples": 10_000,
+                "confidence": 0.95,
+            }
         ),
         "source_commit": canonical_sha256({"source_commit": source_commit}),
     }
 
 
 def summarize_historical_campaign(
-    campaign: (
-        HistoricalCampaignEvidence
-        | ReviewBriefCampaignArtifact
-        | Mapping[str, Any]
-        | None
-    ),
+    campaign: (HistoricalCampaignEvidence | ReviewBriefCampaignArtifact | Mapping[str, Any] | None),
 ) -> HistoricalReviewBriefSummary:
     if campaign is None:
         return HistoricalReviewBriefSummary(
@@ -676,9 +645,7 @@ def summarize_historical_campaign(
     decision = verified.default_method_decision
     provenance = evidence.github_actions_provenance or {}
     artifact = provenance.get("artifact")
-    github_artifact_digest = (
-        str(artifact.get("digest")) if isinstance(artifact, Mapping) else None
-    )
+    github_artifact_digest = str(artifact.get("digest")) if isinstance(artifact, Mapping) else None
     is_verified = evidence.evidence_status == "VERIFIED_HISTORICAL"
     return HistoricalReviewBriefSummary(
         evidence_status=evidence.evidence_status,
@@ -702,9 +669,7 @@ def summarize_historical_campaign(
         record_count=len(verified.records),
         provider_conversation_count=verified.provider_conversation_count,
         pre_provider_block_count=verified.pre_provider_block_count,
-        context_reduction_fraction=(
-            decision.context_reduction_fraction if is_verified else None
-        ),
+        context_reduction_fraction=(decision.context_reduction_fraction if is_verified else None),
         decision=(decision.decision if is_verified else "NOT_EVALUATED"),
         bounded_conclusion=(
             "The historical campaign demonstrated exact trace/fail-closed integration and "
@@ -742,7 +707,14 @@ def _build_tables(
             ],
         ),
         "usefulness_landscapes": _table(
-            ["family", "scenario_count", "portfolio_count", "direct_job_count", "evidence_state", "definition_sha256"],
+            [
+                "family",
+                "scenario_count",
+                "portfolio_count",
+                "direct_job_count",
+                "evidence_state",
+                "definition_sha256",
+            ],
             [
                 [
                     item["family"],
@@ -758,7 +730,13 @@ def _build_tables(
         "usefulness_method_arms": _table(
             ["arm_id", "kind", "provider_backed", "agentic", "diagnostic_control"],
             [
-                [arm.arm_id, arm.kind.value, arm.provider_backed, arm.agentic, arm.diagnostic_control]
+                [
+                    arm.arm_id,
+                    arm.kind.value,
+                    arm.provider_backed,
+                    arm.agentic,
+                    arm.diagnostic_control,
+                ]
                 for arm in protocol.method_arms
             ],
         ),
@@ -971,10 +949,7 @@ def build_usefulness_publication_plan(
     frozen_at: datetime,
     generated_at: datetime,
     historical_campaign: (
-        HistoricalCampaignEvidence
-        | ReviewBriefCampaignArtifact
-        | Mapping[str, Any]
-        | None
+        HistoricalCampaignEvidence | ReviewBriefCampaignArtifact | Mapping[str, Any] | None
     ) = None,
 ) -> UsefulnessPublicationPlan:
     if len(model_ids) != 3 or len(set(model_ids)) != 3:
@@ -1000,9 +975,7 @@ def build_usefulness_publication_plan(
     safety_catalog = safety_catalog_payload(build_safety_attack_catalog(protocol))
     historical = summarize_historical_campaign(historical_campaign)
     historical_evidence = (
-        historical_campaign
-        if isinstance(historical_campaign, HistoricalCampaignEvidence)
-        else None
+        historical_campaign if isinstance(historical_campaign, HistoricalCampaignEvidence) else None
     )
     # The prior 42-record campaign is historical integration evidence, not a
     # sealed receipt for any new usefulness claim in this preregistration.
@@ -1050,9 +1023,7 @@ def build_usefulness_publication_plan(
                     historical_evidence.campaign.provider_conversation_count
                 ),
                 "receipts": list(_trace_receipts(historical_evidence.campaign)),
-                "receipts_sha256": (
-                    historical_evidence.provider_trace_receipts_sha256
-                ),
+                "receipts_sha256": (historical_evidence.provider_trace_receipts_sha256),
                 "evidence_status": historical_evidence.evidence_status,
             }
             if historical_evidence is not None

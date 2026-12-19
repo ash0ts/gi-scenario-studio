@@ -15,8 +15,7 @@ from ecocorridor_core.usefulness_narrative import (
 )
 
 SOURCE_URL = (
-    "https://wandb.ai/wandb/ecocorridor-scenario-studio/reports/"
-    "historical--VmlldzoxNzY1OTU0MQ=="
+    "https://wandb.ai/wandb/ecocorridor-scenario-studio/reports/historical--VmlldzoxNzY1OTU0MQ=="
 )
 SOURCE_ID = "VmlldzoxNzY1OTU0MQ=="
 SOURCE_TITLE = "EcoCorridor historical search benchmark · d43c377f · 2be48975"
@@ -113,10 +112,7 @@ class _FakeReport:
         self.saved += 1
         type(self).serial += 1
         self.id = f"new-report-{type(self).serial}"
-        self.url = (
-            "https://wandb.ai/wandb/ecocorridor-scenario-studio/reports/"
-            f"new--{self.id}"
-        )
+        self.url = f"https://wandb.ai/wandb/ecocorridor-scenario-studio/reports/new--{self.id}"
         type(self).registry[self.url] = self
         type(self).api.items.append(self)
         if type(self).mutate_source_on_save and type(self).source_to_mutate is not None:
@@ -157,9 +153,7 @@ def _receipt(source_blocks: list[Any], *, source_commit: str = SOURCE_COMMIT):
     return UsefulnessNarrativeReceipt.create(
         source_commit=source_commit,
         historical_artifact_manifest_sha256=HISTORICAL_ARTIFACT_MANIFEST_SHA256,
-        historical_downloaded_file_manifest_sha256=(
-            HISTORICAL_DOWNLOADED_FILE_MANIFEST_SHA256
-        ),
+        historical_downloaded_file_manifest_sha256=(HISTORICAL_DOWNLOADED_FILE_MANIFEST_SHA256),
         historical_provider_trace_receipts_sha256="b" * 64,
         historical_run_url=HISTORICAL_RUN_URL,
         report_url=SOURCE_URL,
@@ -295,10 +289,7 @@ def test_new_long_form_article_coexists_with_previous_reader_report(
         description="verified v1 reader snapshot",
         blocks=[MarkdownBlock("previous concise article")],
         report_id="reader-v1",
-        url=(
-            "https://wandb.ai/wandb/ecocorridor-scenario-studio/reports/"
-            "reader--reader-v1"
-        ),
+        url=("https://wandb.ai/wandb/ecocorridor-scenario-studio/reports/reader--reader-v1"),
     )
     plan = _plan(source_blocks)
     publisher = article.VerifiedHumanReadableReportPublisher(
@@ -332,10 +323,7 @@ def test_exact_existing_derivative_is_reused_without_any_save(
         description=article.report_description(plan),
         blocks=article.render_report_blocks(reports, plan.article),
         report_id="reader-report-1",
-        url=(
-            "https://wandb.ai/wandb/ecocorridor-scenario-studio/reports/"
-            "reader--reader-report-1"
-        ),
+        url=("https://wandb.ai/wandb/ecocorridor-scenario-studio/reports/reader--reader-report-1"),
     )
     publisher = article.VerifiedHumanReadableReportPublisher(
         entity="wandb",
@@ -366,9 +354,7 @@ def test_same_title_with_another_source_fails_without_save(
         description="unrelated",
         blocks=[MarkdownBlock("other")],
         report_id="occupied",
-        url=(
-            "https://wandb.ai/wandb/ecocorridor-scenario-studio/reports/occupied"
-        ),
+        url=("https://wandb.ai/wandb/ecocorridor-scenario-studio/reports/occupied"),
     )
     plan = _plan(source_blocks)
     publisher = article.VerifiedHumanReadableReportPublisher(

@@ -326,9 +326,7 @@ class ReviewBriefItem(ContractModel):
     direct_run_ids: list[str] = Field(default_factory=list)
     scenario_ids: list[str] = Field(default_factory=list)
     rendered_text: str = Field(min_length=1)
-    selection_source: Literal["AGENT_SELECTED", "DETERMINISTIC_COMPLETION"] = (
-        "AGENT_SELECTED"
-    )
+    selection_source: Literal["AGENT_SELECTED", "DETERMINISTIC_COMPLETION"] = "AGENT_SELECTED"
     state: Literal["OPEN"] = "OPEN"
 
     @model_validator(mode="after")

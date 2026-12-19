@@ -45,9 +45,11 @@ REVIEW_BRIEF_PUBLIC_CONTRACTS = (
 
 
 def _named_contracts() -> tuple[tuple[str, type[Any]], ...]:
-    return tuple((contract.__name__, contract) for contract in PUBLIC_CONTRACTS) + (
-        REVIEW_BRIEF_PUBLIC_CONTRACTS
-    ) + tuple((contract.__name__, contract) for contract in USEFULNESS_STUDY_CONTRACTS)
+    return (
+        tuple((contract.__name__, contract) for contract in PUBLIC_CONTRACTS)
+        + (REVIEW_BRIEF_PUBLIC_CONTRACTS)
+        + tuple((contract.__name__, contract) for contract in USEFULNESS_STUDY_CONTRACTS)
+    )
 
 
 def _literal(value: Any) -> str:

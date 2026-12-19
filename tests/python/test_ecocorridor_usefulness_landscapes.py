@@ -33,9 +33,7 @@ def _digest(path: Path) -> str:
 def _ascii_nodata_topology(path: Path) -> tuple[tuple[bool, ...], ...]:
     lines = path.read_text(encoding="utf-8").splitlines()
     nodata = float(lines[5].split()[1])
-    return tuple(
-        tuple(float(value) == nodata for value in line.split()) for line in lines[6:]
-    )
+    return tuple(tuple(float(value) == nodata for value in line.split()) for line in lines[6:])
 
 
 def test_catalog_has_five_distinct_cc0_structures_and_no_outcomes() -> None:
@@ -136,9 +134,12 @@ def test_public_manifest_is_checksum_bound_safe_and_result_free() -> None:
 
     assert manifest == static
     asserted_sha = manifest.pop("manifest_sha256")
-    assert asserted_sha == hashlib.sha256(
-        json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode("utf-8")
-    ).hexdigest()
+    assert (
+        asserted_sha
+        == hashlib.sha256(
+            json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest()
+    )
     assert static["truth_status"] == "PENDING_DIRECT_CIRCUITSCAPE"
     assert static["authorship"] == "SELF_AUTHORED_CC0_SYNTHETIC"
     assert static["adjudication_status"] == "PENDING_INDEPENDENT_ADJUDICATION"
@@ -160,13 +161,16 @@ def test_materializer_writes_executable_requests_but_no_result_artifacts(tmp_pat
     assert manifest.result_file_count == 0
     assert manifest.program_sha256 == usefulness_program_sha256(catalog)
     assert manifest.run_plan_sha256 == usefulness_run_plan_sha256(catalog)
-    assert manifest.files_sha256 == hashlib.sha256(
-        json.dumps(
-            [item.model_dump(mode="json") for item in manifest.files],
-            sort_keys=True,
-            separators=(",", ":"),
-        ).encode("utf-8")
-    ).hexdigest()
+    assert (
+        manifest.files_sha256
+        == hashlib.sha256(
+            json.dumps(
+                [item.model_dump(mode="json") for item in manifest.files],
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode("utf-8")
+        ).hexdigest()
+    )
 
     for record in manifest.files:
         path = output / record.relative_path
@@ -210,9 +214,7 @@ def test_materializer_writes_executable_requests_but_no_result_artifacts(tmp_pat
 def test_materialized_program_manifest_does_not_claim_execution(tmp_path: Path) -> None:
     output = tmp_path / "study"
     manifest = materialize_usefulness_landscapes(output)
-    stored = json.loads(
-        (output / "materialization-manifest.json").read_text(encoding="utf-8")
-    )
+    stored = json.loads((output / "materialization-manifest.json").read_text(encoding="utf-8"))
 
     assert stored == manifest.model_dump(mode="json")
     assert stored["execution_state"] == "INPUTS_MATERIALIZED"

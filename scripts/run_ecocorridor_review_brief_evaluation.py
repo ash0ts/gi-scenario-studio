@@ -903,9 +903,8 @@ def _run_online_campaign(
     wandb_run_id: str,
     cost_basis: ProviderTokenCostBasis,
 ) -> ReviewBriefCampaignArtifact:
-    import weave
-
     import wandb
+    import weave
 
     resource = _load_resource(root)
     dataset = build_ridgeway_review_brief_dataset(resource)

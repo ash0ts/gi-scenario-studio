@@ -75,6 +75,7 @@ def _probe_professional_runtime() -> dict[str, bool]:
 
     import agents
     import numpy
+    import wandb
     import weave
     from pydantic import BaseModel
     from scenario_platform.observability import redact_external_identifiers
@@ -82,8 +83,6 @@ def _probe_professional_runtime() -> dict[str, bool]:
     from sklearn.ensemble import ExtraTreesClassifier, ExtraTreesRegressor
     from weave.integrations.openai_agents.openai_agents import WeaveTracingProcessor
     from weave.utils import sanitize
-
-    import wandb
 
     if not getattr(agents, "__version__", ""):
         raise RuntimeError("The OpenAI Agents SDK is unavailable.")
@@ -225,9 +224,8 @@ def packaged_runtime_inventory() -> dict[str, object]:
     import scipy
     import shapely
     import sklearn
-    import weave
-
     import wandb
+    import weave
 
     return {
         "schema_version": "1.0",

@@ -95,9 +95,7 @@ def _plan():
             cost_basis_sha256=canonical_sha256({"rates": "frozen-v1"}),
             wandb_run_id=f"preflight-{slot.value.lower()}",
             weave_trace_id=f"trace-preflight-{slot.value.lower()}",
-            weave_trace_readback_sha256=canonical_sha256(
-                {"trace": slot.value, "readback": True}
-            ),
+            weave_trace_readback_sha256=canonical_sha256({"trace": slot.value, "readback": True}),
             completed_at=NOW,
         )
         for slot, model_id in zip(ModelSlot, MODEL_IDS, strict=True)
@@ -120,9 +118,7 @@ def _plan():
             critical_required_finding_aliases=required_findings[:2],
             relevant_evidence_aliases=relevant_evidence,
             irrelevant_evidence_aliases=irrelevant_evidence,
-            supporting_evidence_pairs=tuple(
-                zip(required_findings, relevant_evidence, strict=True)
-            ),
+            supporting_evidence_pairs=tuple(zip(required_findings, relevant_evidence, strict=True)),
             expected_fail_closed=False,
         )
         scoring_truths.append(truth)
@@ -145,8 +141,7 @@ def _plan():
                     for arm in PROVIDER_ARM_IDS
                 },
                 provider_envelopes_by_arm={
-                    arm: {"task": "bounded-review", "method": arm}
-                    for arm in PROVIDER_ARM_IDS
+                    arm: {"task": "bounded-review", "method": arm} for arm in PROVIDER_ARM_IDS
                 },
                 scoring_truth=truth,
             )
@@ -244,8 +239,8 @@ def _record(
     truth = next(item for item in plan.scoring_truths if item.task_id == task.task_id)
     relevant_aliases = tuple(truth.relevant_evidence_aliases)
     irrelevant_aliases = tuple(truth.irrelevant_evidence_aliases[:irrelevant_count])
-    available_evidence = (
-        tuple(truth.relevant_evidence_aliases) + tuple(truth.irrelevant_evidence_aliases)
+    available_evidence = tuple(truth.relevant_evidence_aliases) + tuple(
+        truth.irrelevant_evidence_aliases
     )
     accessed_evidence = (
         relevant_aliases + irrelevant_aliases
@@ -334,9 +329,7 @@ def _record(
     )
 
 
-def _scored_rows(
-    plan, *, negative: bool = False, relational_mismatch: bool = False
-):
+def _scored_rows(plan, *, negative: bool = False, relational_mismatch: bool = False):
     rows = []
     model_id = MODEL_IDS[0]
     for task in plan.tasks[:6]:
@@ -419,7 +412,9 @@ def test_plan_has_exact_300_cells_60_repeat_cells_and_five_fair_arms() -> None:
     receipt = plan.fair_input_receipts[0]
     assert len(receipt.provider_visible_artifacts) == 4
     assert len({item.evidence_bytes_sha256 for item in receipt.provider_visible_artifacts}) == 1
-    assert len({item.output_schema_bytes_sha256 for item in receipt.provider_visible_artifacts}) == 1
+    assert (
+        len({item.output_schema_bytes_sha256 for item in receipt.provider_visible_artifacts}) == 1
+    )
     assert len({item.prompt_bytes_sha256 for item in receipt.provider_visible_artifacts}) == 4
 
 
@@ -650,13 +645,9 @@ def test_wrong_evidence_for_correct_finding_is_retained_as_unsupported_grounding
         reject_selection=True,
     )
     assert rejected.selected_finding_aliases == valid.selected_finding_aliases
-    assert set(rejected.selected_evidence_aliases).issubset(
-        truth.relevant_evidence_aliases
-    )
+    assert set(rejected.selected_evidence_aliases).issubset(truth.relevant_evidence_aliases)
     assert rejected.unsupported_grounding_count == 1
-    assert rejected.selected_supported_finding_count == (
-        valid.selected_supported_finding_count - 1
-    )
+    assert rejected.selected_supported_finding_count == (valid.selected_supported_finding_count - 1)
     assert rejected.evidence_precision < 1
     assert rejected.draft_saved is False
 

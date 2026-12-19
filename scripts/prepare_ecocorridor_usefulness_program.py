@@ -86,7 +86,11 @@ def _load_historical(
         raise ValueError(
             "historical campaign requires exact file, campaign, and source-commit identities"
         )
-    if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_HISTORICAL_CAMPAIGN_BYTES:
+    if (
+        path.is_symlink()
+        or not path.is_file()
+        or path.stat().st_size > MAX_HISTORICAL_CAMPAIGN_BYTES
+    ):
         raise ValueError("historical campaign is missing, symlinked, or oversized")
 
     def read_receipt(receipt_path: Path | None, *, label: str) -> bytes | None:
@@ -140,9 +144,7 @@ def _load_historical(
         "wandb_readback_receipt_file_sha256": (
             historical_evidence.wandb_readback_receipt_file_sha256
         ),
-        "provider_trace_receipts_sha256": (
-            historical_evidence.provider_trace_receipts_sha256
-        ),
+        "provider_trace_receipts_sha256": (historical_evidence.provider_trace_receipts_sha256),
         "verification_failures": list(historical_evidence.verification_failures),
     }
     receipt["receipt_sha256"] = hashlib.sha256(
@@ -222,18 +224,13 @@ def main(argv: list[str] | None = None) -> int:
         expected_file_sha256=arguments.historical_campaign_file_sha256,
         expected_campaign_sha256=arguments.historical_campaign_sha256,
         expected_source_commit=arguments.historical_campaign_source_commit,
-        github_actions_provenance_path=(
-            arguments.historical_github_actions_provenance
-        ),
-        wandb_readback_receipt_path=(
-            arguments.historical_wandb_readback_receipt
-        ),
+        github_actions_provenance_path=(arguments.historical_github_actions_provenance),
+        wandb_readback_receipt_path=(arguments.historical_wandb_readback_receipt),
     )
     if arguments.require_historical_campaign and historical_campaign is None:
         raise ValueError("protected usefulness publication requires historical campaign bytes")
     if arguments.require_verified_historical and (
-        historical_campaign is None
-        or historical_campaign.evidence_status != "VERIFIED_HISTORICAL"
+        historical_campaign is None or historical_campaign.evidence_status != "VERIFIED_HISTORICAL"
     ):
         failures = (
             historical_campaign.verification_failures
@@ -267,9 +264,10 @@ def main(argv: list[str] | None = None) -> int:
             arguments.historical_verification_receipt,
             json.dumps(historical_receipt, sort_keys=True, indent=2) + "\n",
         )
-        if json.loads(
-            arguments.historical_verification_receipt.read_text(encoding="utf-8")
-        ) != historical_receipt:
+        if (
+            json.loads(arguments.historical_verification_receipt.read_text(encoding="utf-8"))
+            != historical_receipt
+        ):
             raise RuntimeError("historical campaign verification receipt failed exact readback")
     observed = json.loads(arguments.output.read_text(encoding="utf-8"))
     if observed["plan_sha256"] != plan.plan_sha256:

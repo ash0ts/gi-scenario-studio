@@ -80,9 +80,7 @@ def _run_case(
         raise RuntimeError("conformance inputs are incomplete")
     (inputs / "included_pairs.tsv").write_text(
         "mode\tinclude\n"
-        + "".join(
-            f"{pair['from_focal_id']}\t{pair['to_focal_id']}\n" for pair in pairs
-        ),
+        + "".join(f"{pair['from_focal_id']}\t{pair['to_focal_id']}\n" for pair in pairs),
         encoding="ascii",
     )
     request = {
@@ -141,8 +139,7 @@ def _run_case(
         result.get("status") != "SUCCEEDED"
         or result.get("engine_name") != "Circuitscape"
         or result.get("circuitscape_version") != "5.17.1"
-        or [item.get("pair_id") for item in observed]
-        != [item.get("pair_id") for item in expected]
+        or [item.get("pair_id") for item in observed] != [item.get("pair_id") for item in expected]
     ):
         raise SystemExit(f"packaged engine identity or pairs differ for {case_id}")
     errors = [
@@ -159,16 +156,8 @@ def _run_case(
         if case_id == "official_circuitscape_sgverify4"
         else "HAND_CALCULATED_ANALYTIC"
     )
-    expected_scalar = (
-        float(expected[0]["effective_resistance"])
-        if len(expected) == 1
-        else None
-    )
-    observed_scalar = (
-        float(observed[0]["effective_resistance"])
-        if len(observed) == 1
-        else None
-    )
+    expected_scalar = float(expected[0]["effective_resistance"]) if len(expected) == 1 else None
+    observed_scalar = float(observed[0]["effective_resistance"]) if len(observed) == 1 else None
     payload = {
         "case_id": case_id,
         "authority": authority,
@@ -268,9 +257,7 @@ def main() -> int:
         )
     ):
         raise SystemExit("engine provenance inputs must be regular non-symlink files")
-    manifest = EngineManifest.model_validate_json(
-        engine_manifest_path.read_text(encoding="utf-8")
-    )
+    manifest = EngineManifest.model_validate_json(engine_manifest_path.read_text(encoding="utf-8"))
     if sha256_file(engine) != manifest.executable_sha256:
         raise SystemExit("engine executable differs from its typed EngineManifest")
     fixture_root = arguments.official_fixture_root.resolve(strict=True)

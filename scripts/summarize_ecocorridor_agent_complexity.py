@@ -68,7 +68,9 @@ def main() -> int:
     records_payload = payload.get("records")
     if not isinstance(records_payload, list):
         raise TypeError("campaign records must be a JSON array")
-    records = tuple(AgentComplexityInvocationRecord.model_validate(item) for item in records_payload)
+    records = tuple(
+        AgentComplexityInvocationRecord.model_validate(item) for item in records_payload
+    )
     summary = summarize_completed_agent_complexity_campaign(
         plan=plan,
         records=records,
