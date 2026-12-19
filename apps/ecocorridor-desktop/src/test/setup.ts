@@ -1,7 +1,10 @@
-import "@testing-library/jest-dom/vitest";
+import * as matchers from "@testing-library/jest-dom/matchers";
+import type {} from "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
-import { afterEach, vi } from "vitest";
+import { afterEach, expect, vi } from "vitest";
 
+// Bind matchers to this app’s Vitest instance. The GI workspace retains Vitest 3.
+expect.extend(matchers);
 afterEach(() => cleanup());
 
 Object.defineProperty(window, "matchMedia", {
