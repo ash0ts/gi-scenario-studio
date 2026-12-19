@@ -309,8 +309,8 @@
     },
     {
       "path": "apps/ecocorridor-desktop/tests/__screenshots__/professional-reference-comparison-desktop-1440-linux.png",
-      "sha256": "36b72f4304719f1424ee607d77429c84d37fae853653c53ba9938e0ef6908e6f",
-      "byte_size": 118942,
+      "sha256": "1056d11e4f7bf85597355504df479aa41eb05d4ead27e11f7280c0df5e23bd17",
+      "byte_size": 118956,
       "media_type": "image/png",
       "asset_role": "SCREENSHOT",
       "repository_use": "VERIFICATION_EVIDENCE",
