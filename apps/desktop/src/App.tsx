@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Home } from "./components/Home";
 import { ObservabilityWizard } from "./components/ObservabilityWizard";
-import { buildGuidedData, type GuidedData, type GuidedFixture } from "./data/demo";
+import { openGuidedData, type GuidedData, type GuidedFixture } from "./data/demo";
 import { localObservabilityState, parseObservabilityAccountState, parseProjectCloudSyncState, type ProjectCloudSyncState } from "./lib/observability";
 import { importedModelSummaries } from "./lib/practitioner";
 import { transport } from "./lib/transport";
@@ -135,7 +135,7 @@ export function App() {
           throw new Error("The guided worker response did not include its hash-verified evidence projection.");
         }
         const openedCloudStatus = await readProjectCloudSync(created);
-        setGuidedData(buildGuidedData(opened.fixture));
+        setGuidedData(openGuidedData(opened.fixture));
         setProjectCloudSync(openedCloudStatus);
         setProjectCloudSyncError(opened.cloud_error_code
           ? `Guided observability projection failed (${opened.cloud_error_code}); the local verified replay remains available.`

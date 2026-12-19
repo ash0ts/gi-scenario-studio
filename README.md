@@ -152,6 +152,19 @@ metric-specific tolerances.
 Read [the guided example specification](docs/guided-example.md) or inspect the
 [exact manifest](benchmarks/guided_exact/manifest.json).
 
+### Static Cedar Trace comparison
+
+With Node 24 and the locked workspace dependencies installed, run `pnpm --dir apps/desktop build:sample` from the repository root. Open `dist/cedar-trace/index.html` to inspect all four teaching designs without JavaScript. The adjacent `sample.json` contains the 16 storm records. The export rejects incomplete or failed evidence and distinguishes the largest volume from the storm that determines the peak rule. It uses recorded synthetic runs only and does not invoke SWMM.
+
+To test the full guided replay, build the desktop app and the sample, then run Chromium against the production assets. The browser suite walks through the evidence rail and download, opens the standalone table with JavaScript disabled, and checks that missing runs, failed QA, and stale decisions prevent entry.
+
+```bash
+pnpm build
+pnpm --dir apps/desktop build:sample
+pnpm --dir apps/desktop exec playwright install chromium
+pnpm --dir apps/desktop test:e2e
+```
+
 ## 2,800-job hidden-oracle benchmark
 
 The teaching replay is deliberately separate from adaptive-search evaluation.
